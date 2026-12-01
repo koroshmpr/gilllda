@@ -243,6 +243,7 @@ require get_template_directory() . '/inc/product/product-filters.php';
 //require get_template_directory() . '/inc/product/wc-variations-radio-buttons.php';
 //require get_template_directory() . '/inc/product/variation-function.php';
 require get_template_directory() . '/inc/product/out-stock-product.php';
+require get_template_directory() . '/inc/product/restock.php';
 require get_template_directory() . '/inc/product/filter-search-query.php';
 require get_template_directory() . '/inc/product/return-policy-schema.php';
 require get_template_directory() . '/inc/product/shop-actions.php';

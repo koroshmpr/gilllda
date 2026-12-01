@@ -80,6 +80,8 @@ if ( $product->is_in_stock() ) :
 				$attr_name = 'attribute_' . sanitize_title( $taxonomy );
 				$label     = wc_attribute_label( $taxonomy, $product );
 				$terms     = wc_get_product_terms( $product->get_id(), $taxonomy, array( 'fields' => 'all' ) );
+				$states    = function_exists( 'gl_stock_term_states' ) ? gl_stock_term_states( $product, $taxonomy, $terms ) : array();
+				$out_names = array();
 				?>
 				<input type="hidden" name="<?php echo esc_attr( $attr_name ); ?>" value=""/>
 
@@ -94,9 +96,21 @@ if ( $product->is_in_stock() ) :
 							$input_id  = 'var-' . $taxonomy . '-' . $term->slug . '-' . $context;
 							$acf_color = function_exists( 'get_field' ) ? get_field( 'color', $term->taxonomy . '_' . $term->term_id ) : '';
 							$in_stock  = ! empty( $value_in_stock[ $attr_name ][ $term->slug ] ) || ! empty( $any_value[ $attr_name ] );
+							$st        = $states[ $term->slug ] ?? array( 'state' => $in_stock ? 'in' : 'out', 'qty' => null );
+							if ( ! $in_stock ) {
+								$st          = array( 'state' => 'out', 'qty' => null );
+								$out_names[] = $term->name;
+							}
+							$st_label  = function_exists( 'gl_stock_label' ) ? gl_stock_label( $st['state'], $st['qty'] ) : array( 'text' => $in_stock ? '' : 'ناموجود', 'tone' => 'red' );
+							$tone      = array(
+								'green' => 'text-emerald-600',
+								'amber' => 'text-amber-600',
+								'red'   => 'text-secondary',
+								'gray'  => 'text-gray-500',
+							)[ $st_label['tone'] ] ?? 'text-gray-500';
 							?>
 							<label for="<?php echo esc_attr( $input_id ); ?>"
-							       class="gl-swatch group relative flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-gray-200 bg-white py-1.5 pe-3.5 ps-1.5 text-sm text-gray-700 transition-all hover:border-primary/40 has-checked:border-primary has-checked:bg-primary has-checked:text-white has-checked:shadow-md has-checked:shadow-primary/20 has-focus-visible:ring-2 has-focus-visible:ring-primary/40 has-disabled:cursor-not-allowed has-disabled:opacity-50">
+							       class="gl-swatch group relative flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-gray-200 bg-white py-1.5 pe-3.5 ps-1.5 text-sm text-gray-700 transition-all hover:border-primary/40 has-checked:border-primary has-checked:bg-primary has-checked:text-white has-checked:shadow-md has-checked:shadow-primary/20 has-focus-visible:ring-2 has-focus-visible:ring-primary/40 has-disabled:cursor-not-allowed has-disabled:border-dashed has-disabled:bg-gray-50">
 								<input class="variation-input sr-only"
 								       type="radio"
 								       id="<?php echo esc_attr( $input_id ); ?>"
@@ -107,16 +121,30 @@ if ( $product->is_in_stock() ) :
 								       <?php disabled( ! $in_stock ); ?>
 								       required/>
 								<?php if ( $acf_color ) : ?>
-									<span class="size-8 rounded-full ring-1 ring-black/10 group-has-checked:ring-white/60"
-									      style="background-color: <?php echo esc_attr( $acf_color ); ?>;" aria-hidden="true"></span>
+									<span class="relative size-8 shrink-0 overflow-hidden rounded-full ring-1 ring-black/10 group-has-checked:ring-white/60 <?php echo $in_stock ? '' : 'opacity-50'; ?>"
+									      style="background-color: <?php echo esc_attr( $acf_color ); ?>;" aria-hidden="true">
+										<?php if ( ! $in_stock ) : ?>
+											<span class="absolute inset-x-0 top-1/2 h-px -rotate-45 bg-gray-500"></span>
+										<?php endif; ?>
+									</span>
 								<?php endif; ?>
-								<span class="font-medium"><?php echo esc_html( $term->name ); ?></span>
-								<?php if ( ! $in_stock ) : ?>
-									<span class="text-[11px]">(ناموجود)</span>
-								<?php endif; ?>
+								<span class="flex flex-col leading-tight">
+									<span class="font-medium <?php echo $in_stock ? '' : 'text-gray-400 line-through decoration-gray-300'; ?>"><?php echo esc_html( $term->name ); ?></span>
+									<?php if ( $st_label['text'] ) : ?>
+										<span class="mt-0.5 text-[11px] font-bold <?php echo esc_attr( $tone ); ?> group-has-checked:text-white/80"><?php echo esc_html( $st_label['text'] ); ?></span>
+									<?php endif; ?>
+								</span>
 							</label>
 						<?php endforeach; ?>
 					</div>
+					<?php if ( $out_names ) : ?>
+						<button type="button"
+						        @click="openForm = false; $dispatch('gl-restock', {})"
+						        class="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border border-dashed border-secondary/30 bg-secondary/5 px-3 text-start text-xs text-gray-700 transition hover:bg-secondary/10">
+							<span class="min-w-0"><?php echo esc_html( implode( '، ', $out_names ) ); ?> تمام شده؛ <strong class="text-secondary">وقتی موجود شد خبرم کن</strong></span>
+							<?php get_template_part( 'template-parts/svg/chevron-left', null, array( 'size' => '16', 'class' => 'shrink-0 text-secondary' ) ); ?>
+						</button>
+					<?php endif; ?>
 				</fieldset>
 			<?php endforeach; ?>
 
@@ -165,11 +193,48 @@ if ( $product->is_in_stock() ) :
 			</button>
 		</div>
 	</form>
-<?php else : ?>
-	<a href="<?php echo esc_url( home_url( '/make-available/?' . $product->get_id() ) ); ?>"
-	   aria-label="link to available product page"
-	   class="w-full bg-primary rounded-2xl p-6 lg:py-5 lg:mt-4 group flex relative flex-col hover:brightness-125 justify-center text-center text-white">
-		<span class="text-xs absolute bg-secondary group-hover:px-3 group-hover:translate-y-0.5 transition-all rounded-sm px-2 py-1 -top-3 start-1/2 translate-x-1/2">ناموجود</span>
-		<span class="text-sm font-bold">درخواست موجود کردن!</span>
-	</a>
+<?php else :
+	// Sold out: last price (muted, no discount), per-colour status, «خبرم کن».
+	$rows    = function_exists( 'gl_stock_rows' ) ? gl_stock_rows( $product ) : array();
+	$price   = function_exists( 'gl_restock_last_price' ) ? gl_restock_last_price( $product ) : 0;
+	$waiting = function_exists( 'gl_restock_waiting_count' ) ? gl_restock_waiting_count( $product->get_id() ) : 0;
+	?>
+	<div class="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">
+		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+			<span class="inline-flex items-center gap-1.5 rounded-full bg-secondary/10 px-3 py-1 text-xs font-bold text-secondary">
+				<span class="size-1.5 rounded-full bg-secondary"></span>
+				فعلاً تمام شده
+			</span>
+			<?php if ( $price > 0 ) : ?>
+				<span class="text-xs text-gray-400">آخرین قیمت <span class="font-bold text-gray-500" dir="ltr"><?php echo esc_html( number_format( $price ) ); ?></span> تومان</span>
+			<?php endif; ?>
+		</div>
+
+		<?php if ( $product->is_type( 'variable' ) && $rows ) : ?>
+			<ul class="mb-3 flex flex-col divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-gray-50/60 px-3">
+				<?php foreach ( $rows as $row ) : ?>
+					<li class="flex min-h-11 items-center justify-between gap-2 text-sm">
+						<span class="flex min-w-0 items-center gap-2 text-gray-700">
+							<?php if ( $row['color'] ) : ?>
+								<span class="size-5 shrink-0 rounded-full ring-1 ring-black/10" style="background-color: <?php echo esc_attr( $row['color'] ); ?>;" aria-hidden="true"></span>
+							<?php endif; ?>
+							<span class="min-w-0 truncate"><?php echo esc_html( $row['label'] ); ?></span>
+						</span>
+						<button type="button" @click="openForm = false; $dispatch('gl-restock', { variation: <?php echo (int) $row['id']; ?> })"
+						        class="flex min-h-11 shrink-0 cursor-pointer items-center text-xs font-bold text-secondary hover:underline">ناموجود · خبرم کن</button>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
+
+		<a href="<?php echo esc_url( function_exists( 'gl_restock_page_url' ) ? gl_restock_page_url( $product->get_id() ) : home_url( '/make-available/' ) ); ?>"
+		   @click.prevent="openForm = false; $dispatch('gl-restock', {})"
+		   class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-secondary px-4 text-sm font-bold text-white shadow-sm shadow-secondary/20 transition hover:brightness-110 active:scale-[0.98]">
+			<svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+			وقتی موجود شد خبرم کن
+		</a>
+		<p class="mt-2 text-center text-[11px] leading-6 text-gray-500">
+			<?php echo $waiting > 0 ? esc_html( gl_fa_num( $waiting ) . ' نفر منتظر موجود شدن این محصول هستند.' ) : 'اولین نفری باشید که باخبر می‌شود.'; ?>
+		</p>
+	</div>
 <?php endif; ?>

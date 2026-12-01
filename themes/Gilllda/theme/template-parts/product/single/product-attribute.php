@@ -64,7 +64,8 @@ $short_desc = $product->get_short_description();
                       <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                       <span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
                     </span>
-                    غیرقابل سفارش
+                    ناموجود
+                    <a href="#restock" @click.prevent="$dispatch('gl-restock', {})" class="text-secondary underline-offset-4 hover:underline">— خبرم کن</a>
                 </div>
             <?php endif; ?>
 
@@ -147,6 +148,8 @@ $short_desc = $product->get_short_description();
                 if (!$attribute->is_taxonomy()) continue;
                 $taxonomy = $attribute->get_name();
                 $terms = wc_get_product_terms($product->get_id(), $taxonomy, array('fields' => 'all'));
+                // Stock per value (colour) for variation attributes.
+                $states = ($attribute->get_variation() && function_exists('gl_stock_term_states')) ? gl_stock_term_states($product, $taxonomy, $terms) : [];
                 ?>
                 <li class="flex items-start gap-2 pt-1">
                     <span class="text-gray-500 min-w-max mt-0.5"><?= wc_attribute_label($taxonomy); ?>:</span>
@@ -154,13 +157,21 @@ $short_desc = $product->get_short_description();
                     <div class="flex flex-wrap gap-2">
                         <?php foreach ($terms as $term) :
                             $acf_color = get_field('color', $taxonomy . '_' . $term->term_id);
+                            $st        = $states[$term->slug] ?? null;
+                            $is_out    = $st && 'out' === $st['state'];
+                            $is_low    = $st && 'low' === $st['state'];
                             ?>
-                            <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-full text-xs font-medium text-gray-700">
+                            <div class="flex items-center gap-1.5 border px-2.5 py-1 rounded-full text-xs font-medium <?= $is_out ? 'border-dashed border-gray-300 bg-white text-gray-400' : 'bg-gray-50 border-gray-200 text-gray-700'; ?>">
                                 <?php if ($acf_color) : ?>
-                                    <span class="w-3.5 h-3.5 rounded-full border border-gray-300 shadow-inner block"
+                                    <span class="w-3.5 h-3.5 rounded-full border border-gray-300 shadow-inner block <?= $is_out ? 'opacity-50' : ''; ?>"
                                           style="background-color: <?= esc_attr($acf_color); ?>;"></span>
                                 <?php endif; ?>
-                                <span><?= esc_html($term->name); ?></span>
+                                <span class="<?= $is_out ? 'line-through decoration-gray-300' : ''; ?>"><?= esc_html($term->name); ?></span>
+                                <?php if ($is_out) : ?>
+                                    <span class="rounded-full bg-secondary/10 px-1.5 py-px text-[10px] font-bold text-secondary no-underline">ناموجود</span>
+                                <?php elseif ($is_low) : ?>
+                                    <span class="rounded-full bg-amber-50 px-1.5 py-px text-[10px] font-bold text-amber-700"><?= esc_html(gl_stock_label('low', $st['qty'])['text']); ?></span>
+                                <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     </div>

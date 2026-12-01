@@ -22,6 +22,10 @@ wp_reset_postdata();
 	</div>
 <?php
 get_template_part('template-parts/product/single/mobile-fix-cta');
+global $product;
+if ( $product ) {
+	get_template_part( 'template-parts/product/restock', 'form', array( 'product' => $product, 'mode' => 'modal' ) );
+}
 get_template_part('template-parts/product/single/product', 'notice');
 get_template_part('template-parts/product/single/related-product');
 get_template_part('template-parts/product/single/related-post');

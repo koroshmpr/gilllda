@@ -17,6 +17,11 @@ global $product;
 if ( ! $product ) {
 	return;
 }
+if ( ! function_exists( 'gl_card_bell_svg' ) ) {
+	function gl_card_bell_svg() {
+		return '<svg class="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+	}
+}
 $catMode      = function_exists( 'get_field' ) ? get_field( 'catalogue_mode', 'option' ) : false;
 $isArchive    = $args['isArchive'] ?? false;
 $product_id   = $product->get_id();
@@ -81,6 +86,7 @@ $alpine = array(
 	'isOnSale'            => $is_on_sale,
 	'currentDiscount'     => $percentage,
 	'permalink'           => $permalink,
+	'varOut'              => false,
 );
 ?>
 
@@ -99,6 +105,7 @@ $alpine = array(
 			this.currentRegularPrice = match.regular;
 			this.isOnSale = match.is_on_sale;
 			this.currentDiscount = match.percentage;
+			this.varOut = !match.in_stock;
 			if (match.image) this.mainImageUrl = match.image;
 		}
 	}"
@@ -138,8 +145,8 @@ $alpine = array(
 
 	<div class="relative shrink-0 overflow-hidden bg-gray-50/50 <?php echo $isArchive ? 'max-lg:w-1/3' : ''; ?>">
 		<a href="<?php echo esc_url( $permalink ); ?>" :href="link" class="block bg-white relative size-full aspect-square overflow-hidden p-4" tabindex="-1" aria-hidden="true">
-			<?php if ( 'outofstock' === $stock_status ) : ?>
-				<span class="absolute top-2 start-2 z-[2] bg-red-600/90 text-white text-sm font-bold px-2.5 py-1 text-center rounded-full">
+			<?php if ( ! $in_stock ) : ?>
+				<span class="absolute top-2 start-2 z-[2] rounded-full bg-primary/85 px-2.5 py-1 text-center text-xs font-bold text-white backdrop-blur-sm">
 					ناموجود
 				</span>
 			<?php endif; ?>
@@ -158,7 +165,7 @@ $alpine = array(
 			     :src="mainImageUrl"
 			     alt="<?php echo esc_attr( $product_name ); ?>"
 			     data-gl-fly-img
-			     class="object-contain size-full !my-0 transition-all duration-700 transform group-hover:scale-105"
+			     class="object-contain size-full !my-0 transition-all duration-700 transform group-hover:scale-105 <?php echo $in_stock ? '' : 'grayscale-[35%]'; ?>"
 			     :class="hover ? '<?php echo $hover_image_url ? 'opacity-0' : ''; ?> scale-105' : 'opacity-100'">
 
 			<?php if ( $hover_image_url ) : ?>
@@ -207,7 +214,7 @@ $alpine = array(
 		</div>
 
 		<?php if ( $in_stock ) : ?>
-			<div class="flex min-h-[46px] flex-col items-start gap-0.5">
+			<div class="flex min-h-[46px] flex-col items-start gap-0.5 transition-opacity" :class="varOut ? 'opacity-45' : ''">
 				<div class="flex items-center gap-1.5">
 					<span class="text-lg lg:text-[19px] font-bold text-gray-800 tracking-tight" x-text="currentPrice"><?php echo esc_html( number_format( $price_val ) ); ?></span>
 					<div class="flex flex-col items-center justify-center text-[9px] font-black leading-[0.85] text-gray-600 mt-1" aria-label="تومان">
@@ -226,7 +233,7 @@ $alpine = array(
 				</div>
 			</div>
 			<?php if ( $can_buy ) : ?>
-				<button type="submit" form="<?php echo esc_attr( $form_id ); ?>"
+				<button type="submit" form="<?php echo esc_attr( $form_id ); ?>" x-show="!varOut"
 				        aria-label="<?php echo esc_attr( sprintf( 'افزودن %s به سبد خرید', $product_name ) ); ?>"
 				        class="gl-atc relative z-[2] mt-auto flex min-h-11 w-full cursor-pointer items-center justify-center overflow-hidden rounded-2xl bg-primary px-3 text-white shadow-sm transition-all hover:brightness-125 active:scale-[0.98]">
 					<span class="gl-atc-idle flex items-center gap-2 whitespace-nowrap">
@@ -239,9 +246,36 @@ $alpine = array(
 						اضافه شد
 					</span>
 				</button>
+				<?php if ( $is_variable ) : // the chosen colour is sold out → «خبرم کن» instead of add to cart. ?>
+					<a href="<?php echo esc_url( $permalink . '#restock' ); ?>" :href="link + '#restock'" x-show="varOut" style="display:none"
+					   class="relative z-[2] mt-auto flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-secondary/30 bg-white px-3 text-xs font-bold text-secondary transition hover:bg-secondary hover:text-white lg:text-sm">
+						<?php echo gl_card_bell_svg(); // phpcs:ignore ?>
+						این رنگ تمام شده؛ خبرم کن
+					</a>
+				<?php endif; ?>
 			<?php endif; ?>
 		<?php else : ?>
-			<span class="mt-auto flex min-h-11 items-center justify-center rounded-2xl bg-gray-100 text-sm text-gray-500">ناموجود</span>
+			<?php // Sold out: keep the card height; show the last price muted (no discount) + «خبرم کن». ?>
+			<div class="flex min-h-[46px] flex-col items-start justify-center gap-0.5">
+				<?php if ( $price_val > 0 ) : ?>
+				<span class="text-[11px] font-medium text-gray-400">آخرین قیمت</span>
+				<div class="flex items-center gap-1.5 text-gray-400">
+					<span class="text-base lg:text-[17px] font-bold tracking-tight"><?php echo esc_html( number_format( $price_val ) ); ?></span>
+					<div class="flex flex-col items-center justify-center text-[9px] font-black leading-[0.85] mt-1" aria-label="تومان">
+						<span aria-hidden="true">ن</span>
+						<span class="-mb-[2px]" aria-hidden="true">توما</span>
+					</div>
+				</div>
+				<?php else : ?>
+					<span class="text-sm font-bold text-gray-400">تمام شد</span>
+				<?php endif; ?>
+			</div>
+			<a href="<?php echo esc_url( $permalink . '#restock' ); ?>" :href="link + '#restock'"
+			   aria-label="<?php echo esc_attr( sprintf( 'وقتی %s موجود شد خبرم کن', $product_name ) ); ?>"
+			   class="relative z-[2] mt-auto flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-secondary/30 bg-white px-3 text-xs font-bold text-secondary transition hover:bg-secondary hover:text-white lg:text-sm">
+				<?php echo gl_card_bell_svg(); // phpcs:ignore ?>
+				موجود شد خبرم کن
+			</a>
 		<?php endif; ?>
 	</div>
 </div>
