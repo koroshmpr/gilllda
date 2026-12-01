@@ -68,7 +68,7 @@ $channel_url = $channels['shop']['url'] ?? ( $channels['shop']['link'] ?? '' );
 	     x-show="open"
 	     x-cloak
 	     style="display:none"
-	     class="fixed inset-0 z-[110] flex items-end justify-center lg:items-center lg:p-6"
+	     class="fixed inset-0 z-[110] flex items-end justify-center md:items-center md:p-6"
      <?php else : ?>
 	     class="relative"
      <?php endif; ?>
@@ -84,21 +84,21 @@ $channel_url = $channels['shop']['url'] ?? ( $channels['shop']['link'] ?? '' );
 	         <?php if ( $is_modal ) : ?>
 		         x-show="open"
 		         x-transition:enter="transition ease-out duration-300 transform"
-		         x-transition:enter-start="translate-y-full lg:translate-y-4 lg:opacity-0"
-		         x-transition:enter-end="translate-y-0 lg:opacity-100"
+		         x-transition:enter-start="translate-y-full md:translate-y-4 md:opacity-0"
+		         x-transition:enter-end="translate-y-0 md:opacity-100"
 		         x-transition:leave="transition ease-in duration-200 transform"
-		         x-transition:leave-start="translate-y-0 lg:opacity-100"
-		         x-transition:leave-end="translate-y-full lg:translate-y-4 lg:opacity-0"
+		         x-transition:leave-start="translate-y-0 md:opacity-100"
+		         x-transition:leave-end="translate-y-full md:translate-y-4 md:opacity-0"
 		         @keydown.tab="trap($event)"
 		         role="dialog" aria-modal="true" aria-labelledby="<?php echo esc_attr( $uid ); ?>-title"
-		         class="relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl lg:max-w-lg lg:rounded-3xl lg:px-6 lg:pb-6 lg:pt-5"
+		         class="relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl md:max-h-[88dvh] md:w-[28rem] md:max-w-[calc(100vw-3rem)] md:rounded-3xl md:p-5"
 	         <?php else : ?>
-		         class="relative rounded-3xl border border-gray-100 bg-white p-4 shadow-sm lg:p-6"
+		         class="relative w-full rounded-3xl border border-gray-100 bg-white p-4 shadow-sm lg:p-6"
 	         <?php endif; ?>
 	         dir="rtl">
 
 		<?php if ( $is_modal ) : ?>
-			<div class="flex justify-center pb-2 lg:hidden" aria-hidden="true"><span class="h-1.5 w-12 rounded-full bg-gray-300"></span></div>
+			<div class="flex justify-center pb-2 md:hidden" aria-hidden="true"><span class="h-1.5 w-12 rounded-full bg-gray-300"></span></div>
 		<?php endif; ?>
 
 		<!-- Head -->
@@ -107,7 +107,7 @@ $channel_url = $channels['shop']['url'] ?? ( $channels['shop']['link'] ?? '' );
 				<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
 			</span>
 			<div class="min-w-0 flex-1">
-				<p id="<?php echo esc_attr( $uid ); ?>-title" class="text-base font-black text-gray-800 lg:text-lg">وقتی موجود شد خبرم کن</p>
+				<p id="<?php echo esc_attr( $uid ); ?>-title" class="text-base font-black text-gray-800">وقتی موجود شد خبرم کن</p>
 				<p class="text-xs leading-6 text-gray-500">به محض موجود شدن، اولین نفر باخبر می‌شوید.</p>
 			</div>
 			<?php if ( $is_modal ) : ?>
@@ -122,7 +122,7 @@ $channel_url = $channels['shop']['url'] ?? ( $channels['shop']['link'] ?? '' );
 		<div class="mb-4 flex items-center gap-3 rounded-3xl border border-gray-100 bg-gray-50 p-2.5">
 			<?php if ( $thumb ) : ?>
 				<img src="<?php echo esc_url( $thumb ); ?>" alt="<?php echo esc_attr( $product->get_name() ); ?>" width="72" height="72" loading="lazy"
-				     class="size-18 shrink-0 rounded-2xl border border-gray-100 bg-white object-contain p-1"
+				     class="size-16 shrink-0 rounded-2xl border border-gray-100 bg-white object-contain p-1"
 				     :src="optionImage || '<?php echo esc_url( $thumb ); ?>'">
 			<?php endif; ?>
 			<div class="min-w-0 flex-1">
@@ -144,7 +144,7 @@ $channel_url = $channels['shop']['url'] ?? ( $channels['shop']['link'] ?? '' );
 				<svg class="size-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path class="gl-check-path" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
 			</span>
 			<p class="text-lg font-black text-gray-800" x-text="again ? 'درخواستتان به‌روز شد' : 'درخواستتان ثبت شد'"></p>
-			<p class="mx-auto mt-1 max-w-xs text-sm leading-7 text-gray-600">
+			<p class="mx-auto mt-1 max-w-[20rem] text-sm leading-7 text-gray-600">
 				به محض موجود شدن، به شماره
 				<span class="font-bold text-gray-800" dir="ltr" x-text="faNum(doneMobile)"></span>
 				خبر می‌دهیم.
@@ -189,7 +189,7 @@ $channel_url = $channels['shop']['url'] ?? ( $channels['shop']['link'] ?? '' );
 				</fieldset>
 			<?php endif; ?>
 
-			<div class="grid gap-3 sm:grid-cols-2">
+			<div class="grid gap-3 <?php echo $is_modal ? '' : 'sm:grid-cols-2'; ?>">
 				<div>
 					<label for="<?php echo esc_attr( $uid ); ?>-mobile" class="mb-1.5 block text-sm font-bold text-gray-700">شماره موبایل <span class="text-secondary">*</span></label>
 					<input id="<?php echo esc_attr( $uid ); ?>-mobile" x-ref="mobile" x-model="mobile" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required

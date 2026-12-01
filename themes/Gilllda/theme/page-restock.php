@@ -18,21 +18,21 @@ if ( function_exists( 'wc_get_product' ) && function_exists( 'gl_restock_request
 }
 ?>
 <main class="bg-gray-50 py-8 lg:py-14" dir="rtl">
-	<div class="container max-w-5xl">
+	<div class="container max-w-[68rem]">
 		<header class="mb-6 text-center lg:mb-10">
 			<p class="mag-in mb-2 inline-flex items-center gap-2 text-sm font-bold text-secondary"><span class="h-0.5 w-6 bg-secondary"></span>خبرم کن</p>
 			<h1 class="mag-in text-3xl font-black text-gray-800 lg:text-5xl" style="--d:60ms"><?php the_title(); ?></h1>
-			<p class="mag-in mx-auto mt-3 max-w-xl leading-8 text-gray-600" style="--d:120ms">
+			<p class="mag-in mx-auto mt-3 max-w-[36rem] leading-8 text-gray-600" style="--d:120ms">
 				کیفی که دوستش دارید تمام شده؟ شماره‌تان را بگذارید؛ به محض موجود شدن، اولین نفری هستید که باخبر می‌شود.
 			</p>
 		</header>
 
 		<?php if ( $product ) : ?>
-			<div class="grid items-start gap-6 lg:grid-cols-5">
-				<div class="lg:col-span-3">
+			<div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+				<div class="min-w-0">
 					<?php get_template_part( 'template-parts/product/restock', 'form', array( 'product' => $product, 'mode' => 'inline' ) ); ?>
 				</div>
-				<aside class="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm lg:col-span-2">
+				<aside class="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm lg:sticky lg:top-24">
 					<p class="mb-4 text-sm font-black text-gray-800">چطور خبرتان می‌کنیم؟</p>
 					<ol class="flex flex-col gap-4 text-sm leading-7 text-gray-600">
 						<?php
