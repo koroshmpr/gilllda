@@ -1,6 +1,15 @@
 # Gilllda — status & open items
 
-_Last updated: 2026-11-10 (v1.6.x / v1.7.0 batch)._ Keep this short; newest on top.
+_Last updated: 2026-12-07._ Keep this short; newest on top.
+
+## Shipped 2026-12-07 — marketing: campaigns + timed product discounts (`inc/promo/`, guide `themes/Gilllda/PROMO.md`)
+- «کمپین‌ها و پاپ‌آپ»: top bar / popup / banner, 8 presets, schedule (range or daily hours + weekdays), live preview, stats, coupon hand-over `?glc=`.
+- «تخفیف زمان‌دار» per product (until a date, or daily hours): price, cart, card/product/landing timers switch together; cache purged at each boundary.
+- Shop banners: 2 new images (Lily, collection to scale; media 17742–17745) seeded once by `inc/promo/seed.php`; Lily gallery got a size-compare image (17746, 2nd) and the on-model photos moved to the end.
+- Old ACF popup (`template-parts/global/popup.php`) removed; its ACF fields are deleted after deploy.
+- Coupon free shipping: when a free-shipping rate is available, paid rates are hidden (`shop-actions.php`); live free-shipping methods (requires coupon) added via MCP.
+- Bale bot token: one-time seed into channel bot settings (`inc/channels/legacy.php`), editable in «انتشار در کانال‌ها».
+- Open: confirm Lily's real width × height (spec 25 × 9 × 20); `lili-size-guide` image held until then.
 
 ## Shipped 2026-11-11 (v1.8.0)
 - My Account redesign + animated 5-step order tracker (`inc/account/`), Woo 11.2.2 template sync.
