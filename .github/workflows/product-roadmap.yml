@@ -1,0 +1,20 @@
+# Reports product changes to kmpr.ir (shop product «سایت فروشگاهی آماده گیلدا» → نقشه راه).
+# Secrets: KMPR_ROADMAP_SECRET (from wp-admin → فروشگاه → نقشه راه و اتصال), ANTHROPIC_API_KEY (optional: Persian summaries).
+name: Product roadmap
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'themes/Gilllda/**'
+      - 'plugins/gilllda-ai/**'
+
+jobs:
+  roadmap:
+    uses: koroshmpr/kmpr/.github/workflows/product-roadmap.yml@main
+    with:
+      product_key: gilllda
+    secrets:
+      KMPR_ROADMAP_SECRET: ${{ secrets.KMPR_ROADMAP_SECRET }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
