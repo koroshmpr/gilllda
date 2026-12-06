@@ -98,7 +98,7 @@ $activeClass = 'max-lg:!bg-primary/15 border max-lg:!border-primary/20 max-lg:ro
                     </button>
                 <?php endif;
                 if ($woo_active) : ?>
-                    <button aria-label="open category list" @click="categoryOpen = true"
+                    <button type="button" aria-label="دسته‌بندی محصولات" aria-haspopup="dialog" @click="categoryOpen = true"
                             class="<?= $baseClass; ?> max-lg:hidden text-xs group">
                         <?php get_template_part('template-parts/svg/tag', null, ['size' => $svgSize, 'class' => $baseSvgClass]); ?>
                         <span class="max-lg:hidden">دسته بندی‌ها</span>
@@ -130,6 +130,13 @@ if (wp_is_mobile()):
                     @click="searchOpen = true" aria-label="open search modal">
                 <?php get_template_part('template-parts/svg/search', null, ['size' => 18, 'class' => '']); ?>
             </button>
+            <?php if ($woo_active) : ?>
+                <button type="button" class="<?= $mobileBaseClass; ?>"
+                        :class="categoryOpen ? 'max-lg:!bg-primary/10 max-lg:!text-primary is-active shadow-inner' : ''"
+                        @click="categoryOpen = true" aria-haspopup="dialog" aria-label="دسته‌بندی محصولات">
+                    <?php get_template_part('template-parts/svg/tag', null, ['size' => 18, 'class' => '']); ?>
+                </button>
+            <?php endif; ?>
         </div>
         <?php get_template_part('template-parts/global/logo', null, [
                 'logoSize' => 'max-h-8 w-auto',

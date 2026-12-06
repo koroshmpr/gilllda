@@ -70,6 +70,11 @@
 	animation: gl-fade-up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	animation-delay: calc(0.1s + var(--d, 0) * 0.09s);
 }
+/* Category sheet items: replays on every open (the sheet goes display:none → block). */
+.gl-cat-in {
+	animation: gl-fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	animation-delay: calc(0.12s + var(--d, 0) * 0.06s);
+}
 .mag-cover {
 	animation: gl-cover-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
 }
@@ -147,6 +152,7 @@
 		navigation: none;
 	}
 	.mag-in,
+	.gl-cat-in,
 	.mag-cover {
 		animation: none;
 	}
