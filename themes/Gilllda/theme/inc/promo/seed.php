@@ -1,6 +1,7 @@
 <?php
 /**
- * One-time starter campaigns for gilllda.ir: the two shop banners (Lily backpack + the collection to scale).
+ * One-time starter campaigns for gilllda.ir: the two shop banners (Lily backpack + the collection to scale)
+ * and the Lily backpack popup (each with its own done-flag option).
  *
  * Runs once, only on a site that has the banner images (attachment ids below) and no campaigns yet; then it
  * marks itself done (option gl_pr_seeded). On another site it does nothing — delete this file when reusing
@@ -59,4 +60,47 @@ add_action(
 		gl_flash_reschedule();
 	},
 	30
+);
+
+// Lily backpack popup (added 2026-12-07): once, on a site that has its two images.
+add_action(
+	'init',
+	static function () {
+		if ( get_option( 'gl_pr_seeded_lili_pop' ) || ! wp_attachment_is_image( 17747 ) || ! wp_attachment_is_image( 17748 ) ) {
+			return;
+		}
+		update_option( 'gl_pr_seeded_lili_pop', 1, true );
+		gl_pr_save_campaign(
+			array(
+				'name'      => 'پاپ‌آپ کوله لیلی',
+				'status'    => 'on',
+				'type'      => 'popup',
+				'badge'     => 'کوله مینی گیلدا',
+				'title'     => 'کوله لیلی؛ همیشه همراه',
+				'text'      => "۲۵ × ۲۰ سانتی‌متر، با یک جیب زیپ‌دار جلو و دو جیب کناری؛ جای موبایل، کیف پول و وسایل روزانه‌ات.\nدر دو رنگ مشکی و نسکافه‌ای.",
+				'image'     => 17747,
+				'image_m'   => 17748,
+				'cta'       => 'دیدن کوله لیلی',
+				'link_type' => 'product',
+				'link_id'   => 17505,
+				'dismiss'   => 'بعداً',
+				'theme'     => 'sand',
+				'layout'    => 'split',
+				'position'  => 'center',
+				// Until the end of Azar 1405 (Yalda); extend or change it in «کمپین‌ها و پاپ‌آپ».
+				'sched'     => array(
+					'mode' => 'range',
+					'end'  => gl_pr_parse_date( '1405/09/30', '23:59' ),
+				),
+				'pages'     => array( 'home', 'shop', 'blog' ),
+				'trigger'   => 'delay',
+				'delay'     => 12,
+				'freq'      => 'days',
+				'freq_days' => 3,
+				'priority'  => 10,
+			)
+		);
+		gl_flash_reschedule();
+	},
+	31
 );
