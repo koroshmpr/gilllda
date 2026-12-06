@@ -119,3 +119,35 @@ add_action(
 	},
 	5
 );
+
+/**
+ * One-time token hand-over: a bot token written to the option `options_gl_ch_bale_seed` / `options_gl_ch_telegram_seed`
+ * (e.g. through the site's management API, so it never sits in the public repo) moves into gl_ch_bots when that network
+ * has no token yet, then the seed is deleted. Afterwards the token is edited on «انتشار در کانال‌ها» like any other.
+ */
+add_action(
+	'init',
+	static function () {
+		foreach ( array( 'bale', 'telegram' ) as $net ) {
+			$key  = 'options_gl_ch_' . $net . '_seed';
+			$seed = get_option( $key, null );
+			if ( null === $seed ) {
+				continue;
+			}
+			$seed = trim( (string) $seed );
+			$bots = get_option( 'gl_ch_bots', array() );
+			$bots = is_array( $bots ) ? $bots : array();
+			if ( preg_match( '/^\d+:[A-Za-z0-9_-]{20,}$/', $seed ) && empty( $bots[ $net ]['token'] ) ) {
+				$bots[ $net ] = array_merge(
+					array( 'token' => '', 'base' => '', 'relay_header' => 'X-Relay-Secret', 'relay_secret' => '' ),
+					isset( $bots[ $net ] ) && is_array( $bots[ $net ] ) ? $bots[ $net ] : array(),
+					array( 'token' => $seed )
+				);
+				update_option( 'gl_ch_bots', $bots, false );
+			}
+			delete_option( $key );
+			delete_option( '_' . $key );
+		}
+	},
+	20
+);
