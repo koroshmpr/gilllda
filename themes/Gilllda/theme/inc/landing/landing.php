@@ -246,9 +246,16 @@ function gl_lp_data(WC_Product $product) {
     }
     $discount = ($regular > $price && $regular > 0) ? (int) round(100 - ($price / $regular * 100)) : 0;
 
-    // Countdown: explicit setting, else product sale end.
-    $deadline = 0;
-    if ($set['countdown']) {
+    // Countdown: the product's «تخفیف زمان‌دار» when it has one (end of the open window, hidden between windows),
+    // else the explicit setting, else the product's sale end.
+    $deadline  = 0;
+    $flash     = function_exists('gl_flash_get') ? gl_flash_get($id) : ['on' => 0];
+    $flash_now = false;
+    if (!empty($flash['on'])) {
+        $fst       = gl_flash_state($id);
+        $flash_now = (bool) $fst['on'];
+        $deadline  = ($fst['on'] && $flash['landing']) ? (int) $fst['end'] : 0;
+    } elseif ($set['countdown']) {
         $dt = date_create($set['countdown'], wp_timezone());
         $deadline = $dt ? $dt->getTimestamp() : 0;
     } elseif ($product->get_date_on_sale_to()) {
@@ -344,7 +351,7 @@ function gl_lp_data(WC_Product $product) {
         'benefits'    => $benefits,
         'faq'         => $faq,
         'video'       => esc_url_raw($set['video']),
-        'offer'       => $set['offer'] ?: ($discount ? gl_fa_num($discount) . '٪ تخفیف ویژه' : ''),
+        'offer'       => $set['offer'] ?: ($flash_now && $discount ? ($flash['label'] ?: 'پیشنهاد ویژه') . ' · ' . gl_fa_num($discount) . '٪' : ($discount ? gl_fa_num($discount) . '٪ تخفیف ویژه' : '')),
         'description' => $product->get_description(),
         'related'     => $related_ids,
         'permalink'   => get_permalink($id),

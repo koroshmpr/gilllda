@@ -40,6 +40,9 @@ if ($woo_active && $show):
 
     // Get WooCommerce products on sale safely
     $on_sale_ids = wc_get_product_ids_on_sale();
+    if (function_exists('gl_flash_active_ids')) { // products whose «تخفیف زمان‌دار» window is open now
+        $on_sale_ids = array_values(array_unique(array_merge(gl_flash_active_ids(), $on_sale_ids)));
+    }
     $on_sale_ids = empty($on_sale_ids) ? [0] : $on_sale_ids; // Prevent pulling all products if none are on sale
 
     if ($category_obj && isset($category_obj->slug)) {
@@ -88,7 +91,12 @@ if ($woo_active && $show):
                     </div>
                 <?php endif;
 
-                if ($timer) :
+                // A product in this band with an open «تخفیف زمان‌دار» window drives the timer (ends with it);
+                // otherwise the section's own daily timer from the page settings.
+                $flash_near = function_exists('gl_flash_nearest') ? gl_flash_nearest(wp_list_pluck($amazing_query->posts, 'ID')) : null;
+                if ($flash_near) :
+                    echo gl_pr_timer_html($flash_near[0], ['variant' => 'amazing', 'label' => $flash_near[2]['label'] ?: 'تا پایان پیشنهاد']); // phpcs:ignore
+                elseif ($timer) :
                     get_template_part('template-parts/global/countdown-timer', null, ['timer' => $timer]);
                 endif; ?>
 

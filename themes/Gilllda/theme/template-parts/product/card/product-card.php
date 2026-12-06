@@ -177,6 +177,9 @@ $alpine = array(
 				     class="absolute inset-0 size-full aspect-square object-contain transition-all duration-700 opacity-0"
 				     :class="hover ? 'opacity-100 scale-105 duration-500' : 'opacity-0'">
 			<?php endif; ?>
+			<?php if ( $in_stock && function_exists( 'gl_flash_timer' ) ) {
+				echo gl_flash_timer( $product, 'card' ); // phpcs:ignore -- built from escaped parts.
+			} ?>
 		</a>
 	</div>
 

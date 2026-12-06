@@ -188,6 +188,7 @@ while (have_posts()) :
                     <?= $content; // phpcs:ignore -- filtered post content ?>
                     <?= $shop_html; // phpcs:ignore -- built above ?>
                 </div>
+                <?php do_action('gl_promo_slot', 'blog'); ?>
 
                 <?php wp_link_pages(['before' => '<nav class="mt-10 flex flex-wrap gap-2" aria-label="صفحات مقاله">', 'after' => '</nav>']); ?>
 

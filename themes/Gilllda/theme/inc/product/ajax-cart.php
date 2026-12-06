@@ -239,7 +239,7 @@ function gl_card_variations( $product ) {
 	if ( ! $product || ! $product->is_type( 'variable' ) ) {
 		return array();
 	}
-	$key    = 'gl_card_vars_' . $product->get_id();
+	$key    = 'gl_card_vars_' . $product->get_id() . ( function_exists( 'gl_flash_cache_key' ) ? gl_flash_cache_key( $product->get_id() ) : '' );
 	$cached = get_transient( $key );
 	if ( is_array( $cached ) ) {
 		return $cached;
@@ -270,10 +270,15 @@ function gl_card_variations_flush( $id ) {
 	if ( ! $id ) {
 		return;
 	}
-	delete_transient( 'gl_card_vars_' . $id );
+	foreach ( array( '', 'f0' ) as $sfx ) {
+		delete_transient( 'gl_card_vars_' . $id . $sfx );
+	}
+	if ( function_exists( 'gl_flash_cache_key' ) ) {
+		delete_transient( 'gl_card_vars_' . $id . gl_flash_cache_key( $id ) );
+	}
 	$parent = wp_get_post_parent_id( $id );
 	if ( $parent ) {
-		delete_transient( 'gl_card_vars_' . $parent );
+		gl_card_variations_flush( $parent );
 	}
 }
 add_action( 'woocommerce_update_product', 'gl_card_variations_flush' );

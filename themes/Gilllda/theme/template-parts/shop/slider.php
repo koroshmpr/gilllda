@@ -14,6 +14,8 @@ if ($slide_count > 0):
 			 data-space="0"
 			 data-perpage="1"
 			 data-mobile="1"
+			 data-tablet="1"
+			 data-laptop="1"
 			 data-autoplay="5000"
 			 data-speed="700"
 			 data-loop="<?= $slide_count > 1 ? '1' : '0'; ?>"

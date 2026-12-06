@@ -107,12 +107,17 @@ $short_desc = $product->get_short_description();
         </div>
     </div>
 
+    <?php if (function_exists('gl_flash_timer')) {
+        echo gl_flash_timer($product, 'single'); // phpcs:ignore -- built from escaped parts.
+    } ?>
+
     <!-- Short Description -->
     <?php if ($short_desc) : ?>
         <div class="p-3 rounded-lg bg-gray-50 border border-gray-100 text-[13px] leading-7 text-gray-600 font-light text-justify">
             <?= wp_kses_post($short_desc); ?>
         </div>
     <?php endif; ?>
+    <?php do_action('gl_promo_slot', 'product'); ?>
 
     <!-- Attributes Section (Digikala Style Features List) -->
     <div class="mt-8 mb-4 border-s-2 ps-5 relative border-gray-100 before:absolute before:rounded-lg before:-start-0.5 before:h-7 before:w-0.5 before:bg-primary">
