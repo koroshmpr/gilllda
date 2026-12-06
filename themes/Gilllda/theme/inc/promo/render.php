@@ -138,7 +138,7 @@ function gl_pr_candidates( $type, $slot = '' ) {
 function gl_pr_timer_html( $sched, $o = array() ) {
 	$o     = array_merge( array( 'variant' => 'popup', 'label' => '', 'soon' => '', 'info' => '', 'reload' => false, 'pct' => 0 ), $o );
 	$st    = gl_pr_sched_state( $sched );
-	$state = $st['on'] ? 'on' : ( $o['soon'] && $st['next'] ? 'soon' : 'off' );
+	$state = $st['on'] && $st['end'] ? 'on' : ( $o['soon'] && $st['next'] ? 'soon' : 'off' );
 	$cfg   = array(
 		's'      => gl_pr_sched_js( $sched ),
 		'soon'   => $o['soon'] ? 1 : 0,

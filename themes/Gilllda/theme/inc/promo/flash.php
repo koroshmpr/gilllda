@@ -332,3 +332,34 @@ function gl_flash_nearest( $ids ) {
 	}
 	return $best;
 }
+
+/*
+ * One-time repair (2026-12-07): until then the schedule form posted malformed field names, so a save kept
+ * only the daily hours — mode, dates and weekdays were lost and a flash sale fell back to "range, no end"
+ * (always on). A sale with that signature whose hours were changed from the defaults was meant to be
+ * daily: it becomes daily on every weekday. Others are left alone (re-save them in the product box).
+ */
+add_action(
+	'init',
+	static function () {
+		if ( get_option( 'gl_flash_fixed_form' ) ) {
+			return;
+		}
+		update_option( 'gl_flash_fixed_form', 1, true );
+		$def = gl_pr_sched_defaults();
+		foreach ( array_keys( gl_flash_index() ) as $id ) {
+			$raw = get_post_meta( (int) $id, '_gl_flash', true );
+			$s   = is_array( $raw ) && isset( $raw['sched'] ) && is_array( $raw['sched'] ) ? $raw['sched'] : null;
+			if ( ! $s || 'range' !== ( $s['mode'] ?? '' ) || ! empty( $s['start'] ) || ! empty( $s['end'] ) || ! empty( $s['days'] ) ) {
+				continue;
+			}
+			if ( (int) ( $s['from'] ?? $def['from'] ) === $def['from'] && (int) ( $s['to'] ?? $def['to'] ) === $def['to'] ) {
+				continue;
+			}
+			$raw['sched']['mode'] = 'daily';
+			$raw['sched']['days'] = $def['days'];
+			gl_flash_save( (int) $id, $raw );
+		}
+	},
+	1 // before anything reads (and statically caches) the flash settings in this request
+);

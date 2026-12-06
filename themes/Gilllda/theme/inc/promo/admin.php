@@ -383,14 +383,14 @@ function gl_pr_seg( $name, $options, $value, $attr = '' ) {
 	return $h . '</div>';
 }
 
-/** Jalali date + time inputs with quick picks. */
+/** Jalali date + time inputs with quick picks. $prefix is an open key, e.g. c[sched][start → c[sched][start_d] / [start_t]. */
 function gl_pr_date_field( $prefix, $ts, $def_time = '00:00', $quick = false ) {
 	list( $d, $t ) = gl_pr_split_date( $ts );
 	$h             = '<div class="glpa-dt">';
-	$h            .= '<input type="text" class="glpa-jdate" name="' . esc_attr( $prefix ) . '_d" value="' . esc_attr( $d ) . '" placeholder="مثلاً ۱۴۰۵/۰۹/۲۵" autocomplete="off" dir="ltr" inputmode="numeric">';
-	$h            .= '<input type="time" name="' . esc_attr( $prefix ) . '_t" value="' . esc_attr( $t ? $t : $def_time ) . '" step="300" dir="ltr">';
+	$h            .= '<input type="text" class="glpa-jdate" name="' . esc_attr( $prefix ) . '_d]" value="' . esc_attr( $d ) . '" placeholder="مثلاً ۱۴۰۵/۰۹/۲۵" autocomplete="off" dir="ltr" inputmode="numeric">';
+	$h            .= '<input type="time" name="' . esc_attr( $prefix ) . '_t]" value="' . esc_attr( $t ? $t : $def_time ) . '" step="300" dir="ltr">';
 	if ( $quick ) {
-		$h .= '<span class="glpa-quick" data-for="' . esc_attr( $prefix ) . '_d"><button type="button" data-days="0">امروز</button><button type="button" data-days="1">فردا</button><button type="button" data-days="3">۳ روز</button><button type="button" data-days="7">۱ هفته</button><button type="button" data-days="30">۱ ماه</button></span>';
+		$h .= '<span class="glpa-quick" data-for="' . esc_attr( $prefix ) . '_d]"><button type="button" data-days="0">امروز</button><button type="button" data-days="1">فردا</button><button type="button" data-days="3">۳ روز</button><button type="button" data-days="7">۱ هفته</button><button type="button" data-days="30">۱ ماه</button></span>';
 	}
 	$h .= '<span class="glpa-dt-out" aria-live="polite"></span></div>';
 	return $h;
@@ -425,7 +425,7 @@ function gl_pr_sched_fields( $name, $s, $modes = null ) {
 				'ساعت هر روز',
 				'<div class="gl-ui-inline"><span>از</span><input type="time" name="' . esc_attr( $name ) . '[from]" value="' . esc_attr( gl_pr_min_to_hm( $s['from'] ) ) . '" step="300" dir="ltr"><span>تا</span><input type="time" name="' . esc_attr( $name ) . '[to]" value="' . esc_attr( 1440 === $s['to'] ? '23:59' : gl_pr_min_to_hm( $s['to'] ) ) . '" step="300" dir="ltr"></div><span class="gl-ui-help">اگر ساعت پایان کوچک‌تر از شروع باشد، تا بامداد روز بعد ادامه دارد (مثلاً ۲۲:۰۰ تا ۰۲:۰۰).</span>'
 			);
-			gl_ui_field( 'روزهای هفته', gl_pr_days_field( $name . '[days', $s['days'] ) );
+			gl_ui_field( 'روزهای هفته', gl_pr_days_field( $name . '[days]', $s['days'] ) );
 			?>
 		</div>
 		<div class="glpa-sched-sum" data-sched-sum><?php echo esc_html( gl_pr_sched_summary( $s ) ); ?></div>

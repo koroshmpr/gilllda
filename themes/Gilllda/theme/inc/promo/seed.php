@@ -104,3 +104,26 @@ add_action(
 	},
 	31
 );
+
+// Lily popup: if it was re-saved through the broken schedule form (before 2026-12-07) it lost its end date
+// and became "always" — restore "until the end of Azar 1405". Once.
+add_action(
+	'init',
+	static function () {
+		if ( get_option( 'gl_pr_fixed_lili_pop' ) ) {
+			return;
+		}
+		update_option( 'gl_pr_fixed_lili_pop', 1, true );
+		foreach ( gl_pr_campaigns() as $c ) {
+			if ( 'popup' === $c['type'] && 17505 === (int) $c['link_id'] && 17747 === (int) $c['image'] && 'always' === $c['sched']['mode'] && $c['updated'] > $c['created'] ) {
+				$c['sched'] = array(
+					'mode' => 'range',
+					'end'  => gl_pr_parse_date( '1405/09/30', '23:59' ),
+				);
+				gl_pr_save_campaign( $c );
+				gl_flash_reschedule();
+			}
+		}
+	},
+	33
+);

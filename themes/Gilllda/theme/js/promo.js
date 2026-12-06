@@ -95,7 +95,7 @@
 		if (st.on && st.end) { mode = 'on'; target = st.end; }
 		else if (!st.on && t.c.soon && st.next) { mode = 'soon'; target = st.next; }
 		if (mode !== t.was) {
-			var ended = t.was === 'on';
+			var ended = t.was === 'on' && !st.on; // an open window without an end date is not an ending
 			t.was = mode;
 			t.el.setAttribute('data-state', mode);
 			if (ended) finish(t);
@@ -110,12 +110,21 @@
 		if (t.u.m) t.u.m.textContent = fa(pad(m));
 		if (t.u.s) t.u.s.textContent = fa(pad(s));
 	}
+	// At most one automatic reload per page a minute, so a stale or mismatched timer can never loop.
+	function reloadOk() {
+		try {
+			var k = 'glt_rl:' + location.pathname, last = +sessionStorage.getItem(k) || 0;
+			if (now() - last < 60) return false;
+			sessionStorage.setItem(k, String(now()));
+		} catch (err) { /* private mode: allow */ }
+		return true;
+	}
 	function finish(t) {
 		t.done = true;
 		t.el.hidden = false;
 		t.el.classList.add('is-done');
 		t.el.dispatchEvent(new CustomEvent('glp:end', { bubbles: true }));
-		if (t.c.reload) { setTimeout(function () { location.reload(); }, 3000); return; }
+		if (t.c.reload && reloadOk()) { setTimeout(function () { location.reload(); }, 3000); return; }
 		setTimeout(function () { t.done = false; t.el.classList.remove('is-done'); tickTimer(t); }, 4000);
 	}
 
