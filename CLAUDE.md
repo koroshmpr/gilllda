@@ -19,7 +19,10 @@ Repo root = `wp-content/`; versioned/deployed: the theme and `plugins/gilllda-ai
   - `inc/otp-login-form.php` — login/register AJAX. OTP only registers when a Kavenegar key+template are configured (`gl_otp_enabled()`); default flow is email+password. `inc/account-rules.php` — guest checkout off, account required, mobile required.
   - `inc/app-shell.php` — `.js` class, speculation-rules prefetch (moderate), meta. `template-parts/global/preloader.php` — first-visit splash (ACF option `preloader`).
   - `inc/seo.php` — Rank Math JSON-LD cleanup, sitemap exclusions, default product/category titles.
-  - `inc/telegram.php` — auto-post on first publish: posts → blog channel, products → shop channel (WP-Cron, once per item, meta `gl_tg_sent`). Settings → «تلگرام گیلدا» (bot token, channels default from ACF option `channels`, bulk send). Header «join channel» button: `gl_header_channel()`.
+  - `inc/channels/` — «بازاریابی ← انتشار در کانال‌ها»: new posts / products / approved customer-gallery items → Telegram + Bale channels (per-channel content types, posting window, spacing, retries, gradual queue, file upload, optional relay). Replaced the old `inc/telegram.php` and the WP Telegram plugin (one-time migrate + delete on first admin visit). `gl_header_channel()` lives here.
+  - `inc/showcase/` — customer gallery: invite (SMS/e-mail) N days after an order is completed or via a manual link → form `/r/{key}/` (`showcase-share.php`, Alpine `glShowcase` in `javascript/showcase.js`, photos shrunk in the browser) → CPT `gl_showcase` (pending → publish) → `/gallery/`, product strip (`do_action('gl_product_showcase')` in `single-product.php`), verified product review, gallery channels. Settings «بازاریابی ← دعوت و فرم تجربه».
+  - `inc/admin-ui.php` — dashboard UI kit (`gl_ui_*`, PSB-CO structure in Gilllda colours); use it for every new settings screen.
+  - Feature doc for both: `themes/Gilllda/CHANNELS.md`.
 - WooCommerce overrides in `theme/woocommerce/**` — keep `@version` in sync with `plugins/woocommerce/templates/`.
 - Use `is_admin_bar_showing()` (not `current_user_can('administrator')`) for admin-bar offsets.
 

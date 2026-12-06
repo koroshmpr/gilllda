@@ -23,7 +23,8 @@ _Last updated: 2026-11-10 (v1.6.x / v1.7.0 batch)._ Keep this short; newest on t
 
 ## Owner actions (manual)
 1. **LiteSpeed Cache**: install in WP (cPanel bulk tool errored). Settings: Cache Mobile ON, logged-in OFF, REST OFF, TTL 36000, exclude `/cart/ /checkout/ /my-account/ /login/ /l/`, no minify/combine/lazy. Don't cache `?wc-ajax=gl_*`.
-2. **Telegram**: Settings → «تلگرام گیلدا» → bot token (bot admin in @gillldactionary and @gillldastore) → test → bulk-send old posts if wanted.
+2. **Channels (Telegram + Bale)**: «بازاریابی ← انتشار در کانال‌ها» (doc `themes/Gilllda/CHANNELS.md`). First admin visit after the deploy migrates the old token/channels and deactivates + deletes the WP Telegram plugin. Add the Bale bot + channels, a «گالری مشتریان» channel, preview chat id; set a relay if the host can't reach api.telegram.org.
+2b. **Customer gallery**: «بازاریابی ← دعوت و فرم تجربه» — create the Kavenegar lookup template (example in the doc) and enter its name; add `/gallery/` to a menu; send manual links to buyers outside the checkout.
 3. **Activate plugin «Gilllda AI Visibility»** after deploy.
 4. **Rank Math** (API can't): product titles/descriptions (defaults now generated in code), category title template, 404 Monitor on, homepage schema type.
 5. **Free shipping**: FAQ mentions free shipping over 3M Toman but no such shipping method exists → add method or change the FAQ.
@@ -41,5 +42,5 @@ _Last updated: 2026-11-10 (v1.6.x / v1.7.0 batch)._ Keep this short; newest on t
 - Deploy state file (`.htftp-deploy-state.json`, old `.ftp-deploy-sync-state.json`) is publicly readable: this host ignores the theme `.htaccess` FilesMatch and doesn't block `.ht*`. Only lists theme file names/hashes. Could delete the old one via FTP.
 - Product image filenames are swapped (ونوس uses `parastoo-*`, پرستو uses `nikka-*`) — images are correct, only names; rename for image SEO if desired.
 - `header-content.php` still uses `wp_is_mobile()` for the mobile header (page-cache needs "Cache Mobile" ON).
-- Product reviews: 0 — ask buyers for reviews (enables rating rich results).
+- Product reviews: 0 — now collected automatically by the customer-gallery invites (verified reviews with photos).
 - Category pages: add hero banners/description styling; shop page has no intro copy.
