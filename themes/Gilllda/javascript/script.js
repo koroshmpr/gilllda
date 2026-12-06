@@ -2,6 +2,7 @@ import './compare.js';
 import './search.js';
 import './cart.js';
 import './restock.js';
+import './showcase.js';
 // Only the Swiper modules the theme uses (the full bundle added ~60 KB to every page).
 import Swiper from 'swiper';
 import { Navigation, Pagination, Autoplay, FreeMode, Thumbs } from 'swiper/modules';

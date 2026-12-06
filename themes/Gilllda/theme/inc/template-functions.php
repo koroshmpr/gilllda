@@ -141,6 +141,9 @@ function bluebox_html5_comment($comment, $args, $depth) {
     if ($is_author) {
         $badge_text = 'نویسنده';
         $badge_class .= ' bg-white/20 text-white';
+    } elseif (get_comment_meta($comment->comment_ID, 'verified', true)) {
+        $badge_text = 'خریدار';
+        $badge_class .= ' bg-green-500/20 text-green-300';
     } elseif ($comment->user_id == 0) {
         $badge_text = 'مهمان';
         $badge_class .= ' bg-gray-500/20 text-gray-300';
@@ -209,6 +212,7 @@ function bluebox_html5_comment($comment, $args, $depth) {
 
         <div class="text-sm text-gray-400 leading-7 pt-1 flex-grow text-justify">
             <?php comment_text(); ?>
+            <?php do_action('gl_comment_after_text', $comment); ?>
         </div>
 
         <footer class="flex flex-wrap items-center justify-between gap-3 mt-2 pt-3 border-t border-white/5">

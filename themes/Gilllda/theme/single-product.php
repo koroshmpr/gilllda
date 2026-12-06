@@ -11,6 +11,11 @@ wp_reset_postdata();
 		?>
 	</section>
 
+<?php
+// Customer gallery strip «این کیف در دست مشتریان» (inc/showcase/showcase.php).
+do_action( 'gl_product_showcase' );
+?>
+
 <div id="comments-section"
 		 class="bg-white relative"
 		 x-intersect:enter.margin.-15%.0px.-70%.0px="active = 'comments'">

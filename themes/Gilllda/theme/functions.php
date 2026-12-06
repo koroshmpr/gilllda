@@ -260,7 +260,12 @@ require get_template_directory() . '/inc/gravity-form.php';
 require get_template_directory() . '/inc/optimize.php';
 require get_template_directory() . '/inc/app-shell.php';
 require get_template_directory() . '/inc/seo.php';
-require get_template_directory() . '/inc/telegram.php';
+// Marketing: Telegram / Bale channels + customer gallery («بازاریابی» menu).
+if ( is_admin() ) {
+	require get_template_directory() . '/inc/admin-ui.php';
+}
+require get_template_directory() . '/inc/channels/channels.php';
+require get_template_directory() . '/inc/showcase/showcase.php';
 require get_template_directory() . '/inc/otp-login-form.php';
 require get_template_directory() . '/inc/account-rules.php';
 require get_template_directory() . '/inc/account/account.php';
