@@ -152,7 +152,10 @@
 			if (fq) toggle($$('[data-freq-show]', form), fq.value, 'data-freq-show');
 		}
 		$$('[data-sched]', root).forEach(function (s) {
-			toggle($$('[data-sched-show]', s), checked(s, '[data-sched-mode] input'), 'data-sched-show');
+			var mode = checked(s, '[data-sched-mode] input');
+			s.setAttribute('data-mode', mode);
+			toggle($$('[data-sched-show]', s), mode, 'data-sched-show');
+			schedSummary(s, mode);
 		});
 		$$('[data-flash]', root).forEach(flashExample);
 		var box = doc.getElementById('gl-flash-box');
@@ -174,6 +177,43 @@
 			if (!$$('input:checked', box).length && all) all.checked = true;
 		}
 	});
+
+	/* ---------- schedule: optional date range of "daily" + live plain-language summary ---------- */
+	doc.addEventListener('click', function (e) {
+		var tog = e.target.closest('[data-dates-tog]');
+		if (!tog) return;
+		var box = tog.closest('[data-dates]'), open = !box.classList.contains('is-open');
+		box.classList.toggle('is-open', open);
+		if (!open) { // collapsing = no date limit: clear the dates so hidden values can't apply
+			$$('.glpa-jdate', box).forEach(function (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+		} else {
+			var first = box.querySelector('.glpa-jdate'); if (first) first.focus();
+		}
+		box.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+	function val(s, sel) { var i = s.querySelector(sel); return i ? String(i.value || '').trim() : ''; }
+	function schedSummary(s, mode) {
+		var out = s.querySelector('[data-sched-sum]');
+		if (!out) return;
+		var sd = val(s, 'input[name$="[start_d]"]'), ed = val(s, 'input[name$="[end_d]"]'), et = val(s, 'input[name$="[end_t]"]');
+		var txt, bad = false;
+		if (mode === 'always') txt = 'همیشه';
+		else if (mode === 'range') {
+			txt = (sd ? 'از ' + fa(sd) : 'از همین حالا') + (ed ? ' تا ' + fa(ed) + (et ? ' ساعت ' + fa(et) : '') : ' — بدون پایان (همیشه فعال)');
+		} else {
+			var days = $$('.glpa-days input', s).filter(function (c) { return c.checked; }).map(function (c) { return c.nextElementSibling.textContent; });
+			var from = val(s, 'input[name$="[from]"]'), to = val(s, 'input[name$="[to]"]');
+			bad = !days.length;
+			txt = days.length === 7 ? 'هر روز' : days.length ? days.join('، ') : 'هیچ روزی انتخاب نشده — روزهای هفته را انتخاب کنید';
+			if (!bad) {
+				txt += ' ساعت ' + fa(from || '--:--') + ' تا ' + fa(to || '--:--');
+				if (sd) txt += ' · از ' + fa(sd);
+				if (ed) txt += ' · تا ' + fa(ed);
+			}
+		}
+		out.textContent = txt;
+		out.classList.toggle('is-bad', bad);
+	}
 
 	/* ---------- flash price example ---------- */
 	function flashExample(wrap) {
@@ -259,8 +299,6 @@
 			fit();
 			var st = doc.querySelector('[data-prev-state]');
 			if (st) { st.textContent = d.state || ''; st.classList.toggle('is-on', !!d.on); }
-			var sum = form.querySelector('[data-sched-sum]');
-			if (sum) sum.textContent = d.summary || '';
 			var cw = form.querySelector('[data-coupon-warn]');
 			if (cw) { cw.textContent = d.coupon || ''; cw.hidden = !d.coupon; }
 		}).catch(function () { /* ignore */ });
@@ -285,7 +323,7 @@
 		form.addEventListener('submit', function () { dirty = false; });
 		window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 	}
-	doc.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('[data-flash]')) refresh(); });
+	doc.addEventListener('input', function (e) { if (e.target.closest && (e.target.closest('[data-flash]') || e.target.closest('[data-sched]'))) refresh(); });
 	doc.addEventListener('change', function (e) { if (e.target.closest && (e.target.closest('[data-flash]') || e.target.closest('#gl-flash-box') || e.target.closest('[data-sched]'))) refresh(); });
 
 	refresh();

@@ -409,26 +409,34 @@ function gl_pr_days_field( $name, $days ) {
 function gl_pr_sched_fields( $name, $s, $modes = null ) {
 	$s     = gl_pr_sched_clean( $s );
 	$modes = $modes ? $modes : array( 'always' => 'همیشه', 'range' => 'بازه تاریخ', 'daily' => 'هر روز، ساعت مشخص' );
+	$dated = $s['start'] || $s['end'];
+	$lab   = static function ( $range, $daily ) {
+		return '<span class="gl-ui-lab"><span data-sched-show="range">' . esc_html( $range ) . '</span><span data-sched-show="daily">' . esc_html( $daily ) . '</span></span>';
+	};
 	ob_start();
 	?>
-	<div class="glpa-sched" data-sched>
+	<div class="glpa-sched" data-sched data-mode="<?php echo esc_attr( $s['mode'] ); ?>">
 		<?php gl_ui_field( 'زمان نمایش', gl_pr_seg( $name . '[mode]', $modes, $s['mode'], 'data-sched-mode' ) ); ?>
-		<div data-sched-show="range daily">
-			<?php
-			gl_ui_field( 'شروع', gl_pr_date_field( $name . '[start', $s['start'], '00:00' ) . '<span class="gl-ui-help">خالی = از همین حالا. تاریخ شمسی؛ مثلاً ۱۴۰۵/۰۹/۲۰</span>' );
-			gl_ui_field( 'پایان', gl_pr_date_field( $name . '[end', $s['end'], '23:59', true ) . '<span class="gl-ui-help" data-sched-show="range">خالی = بدون پایان. بعد از این لحظه، پیشنهاد و تایمرش همه‌جا خاموش می‌شود.</span><span class="gl-ui-help" data-sched-show="daily">آخرین روز تکرار (خالی = همیشه تکرار شود).</span>' );
-			?>
-		</div>
+		<div class="glpa-sched-sum" data-sched-sum><?php echo esc_html( gl_pr_sched_summary( $s ) ); ?></div>
 		<div data-sched-show="daily">
 			<?php
 			gl_ui_field(
 				'ساعت هر روز',
-				'<div class="gl-ui-inline"><span>از</span><input type="time" name="' . esc_attr( $name ) . '[from]" value="' . esc_attr( gl_pr_min_to_hm( $s['from'] ) ) . '" step="300" dir="ltr"><span>تا</span><input type="time" name="' . esc_attr( $name ) . '[to]" value="' . esc_attr( 1440 === $s['to'] ? '23:59' : gl_pr_min_to_hm( $s['to'] ) ) . '" step="300" dir="ltr"></div><span class="gl-ui-help">اگر ساعت پایان کوچک‌تر از شروع باشد، تا بامداد روز بعد ادامه دارد (مثلاً ۲۲:۰۰ تا ۰۲:۰۰).</span>'
+				'<div class="gl-ui-inline glpa-hours"><span>از</span><input type="time" name="' . esc_attr( $name ) . '[from]" value="' . esc_attr( gl_pr_min_to_hm( $s['from'] ) ) . '" step="300" dir="ltr"><span>تا</span><input type="time" name="' . esc_attr( $name ) . '[to]" value="' . esc_attr( 1440 === $s['to'] ? '23:59' : gl_pr_min_to_hm( $s['to'] ) ) . '" step="300" dir="ltr"></div><span class="gl-ui-help">اگر ساعت پایان کوچک‌تر از شروع باشد، تا بامداد روز بعد ادامه دارد (مثلاً ۲۲:۰۰ تا ۰۲:۰۰).</span>'
 			);
 			gl_ui_field( 'روزهای هفته', gl_pr_days_field( $name . '[days]', $s['days'] ) );
 			?>
 		</div>
-		<div class="glpa-sched-sum" data-sched-sum><?php echo esc_html( gl_pr_sched_summary( $s ) ); ?></div>
+		<div class="glpa-dates<?php echo $dated ? ' is-open' : ''; ?>" data-sched-show="range daily" data-dates>
+			<button type="button" class="glpa-dates-tog" data-sched-show="daily" data-dates-tog>
+				<span class="glpa-dates-add">＋ محدود کردن به یک بازهٔ تاریخ (اختیاری)</span>
+				<span class="glpa-dates-del">× بدون محدودیت تاریخ (پاک کردن تاریخ‌ها)</span>
+			</button>
+			<div class="glpa-dates-body">
+				<div class="gl-ui-field"><?php echo $lab( 'شروع', 'از تاریخ' ); // phpcs:ignore ?><div><?php echo gl_pr_date_field( $name . '[start', $s['start'], '00:00' ); // phpcs:ignore ?><span class="gl-ui-help">خالی = از همین حالا. تاریخ شمسی؛ مثلاً ۱۴۰۵/۰۹/۲۰</span></div></div>
+				<div class="gl-ui-field"><?php echo $lab( 'پایان', 'تا تاریخ' ); // phpcs:ignore ?><div><?php echo gl_pr_date_field( $name . '[end', $s['end'], '23:59', true ); // phpcs:ignore ?><span class="gl-ui-help" data-sched-show="range">خالی = بدون پایان (همیشه فعال). بعد از این لحظه، پیشنهاد و تایمرش همه‌جا خاموش می‌شود.</span><span class="gl-ui-help" data-sched-show="daily">آخرین روزی که تکرار می‌شود.</span></div></div>
+			</div>
+		</div>
 	</div>
 	<?php
 	return ob_get_clean();

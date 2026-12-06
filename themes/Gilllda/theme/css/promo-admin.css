@@ -81,7 +81,17 @@
 
 .glpa-dt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .glpa-dt .glpa-jdate { width: 130px; text-align: center; letter-spacing: .03em; }
-.glpa-dt input[type=time] { width: 110px; }
+.glpa-dt input[type=time], .glpa-hours input[type=time] { width: 136px; }
+/* schedule: dates are the main field of "range", an optional extra of "daily" */
+.glpa-sched-sum { margin: 2px 0 10px !important; }
+.glpa-sched-sum.is-bad { background: #fef2f2; color: #9d0617; }
+.glpa-dates-body { display: none; }
+.glpa-dates.is-open .glpa-dates-body, [data-sched][data-mode=range] .glpa-dates-body { display: block; }
+.glpa-dates-tog { display: inline-flex; align-items: center; min-height: 36px; margin: 2px 0 8px; padding: 0 14px; border: 1.5px dashed #cbd5e1; border-radius: 999px; background: #fff; color: #102542; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.glpa-dates-tog:hover { border-color: #102542; }
+.glpa-dates .glpa-dates-del, .glpa-dates.is-open .glpa-dates-add { display: none; }
+.glpa-dates.is-open .glpa-dates-del { display: inline; color: #9d0617; }
+[data-sched][data-mode=daily] .glpa-dates.is-open .glpa-dates-body { padding: 4px 14px; border-inline-start: 3px solid #e5e7eb; }
 .glpa-quick { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .glpa-quick button, .glpa-days-all { border: 1px solid #e5e7eb; background: #fff; border-radius: 999px; padding: 0 10px; min-height: 28px; font: inherit; font-size: 12px; color: #102542; cursor: pointer; }
 .glpa-quick button:hover, .glpa-days-all:hover { border-color: #102542; }
