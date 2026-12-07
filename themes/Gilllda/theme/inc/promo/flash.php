@@ -291,7 +291,9 @@ function gl_flash_timer( $product, $place = 'single' ) {
 		return '';
 	}
 	$st = gl_pr_sched_state( $f['sched'] );
-	if ( $st['over'] || ( ! $st['on'] && 'single' !== $place ) ) {
+	// Product page and cards also count down to the next start ("soon"); the landing only shows an open window.
+	$soon_ok = in_array( $place, array( 'single', 'card' ), true );
+	if ( $st['over'] || ( ! $st['on'] && ! ( $soon_ok && ( 'single' === $place || $st['next'] ) ) ) ) {
 		return '';
 	}
 	$label = $f['label'] ? $f['label'] : 'پیشنهاد ویژه';
@@ -306,7 +308,7 @@ function gl_flash_timer( $product, $place = 'single' ) {
 		array(
 			'variant' => $place,
 			'label'   => $label,
-			'soon'    => 'single' === $place ? 'شروع ' . $label : '',
+			'soon'    => 'single' === $place ? 'شروع ' . $label : ( 'card' === $place ? 'شروع تخفیف' : '' ),
 			'info'    => $info,
 			'reload'  => 'single' === $place,
 			'pct'     => $f['pct'],

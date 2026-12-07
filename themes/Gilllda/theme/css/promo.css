@@ -41,6 +41,11 @@
 .glt--card .glt-u b { min-width: 0; height: auto; padding: 1px 4px; font-size: 12px; background: rgba(255, 255, 255, .14); color: #fff; border-radius: 6px; }
 .glt--card .glt-u small { display: none; }
 @media (max-width: 420px) { .glt--card .glt-l-on { display: none; } }
+/* card before the window opens: light chip, so it never reads as an active discount */
+.glt--card[data-state="soon"] { background: rgba(255, 255, 255, .94); color: var(--glp-navy); box-shadow: 0 8px 20px -10px rgba(16, 37, 66, .35), inset 0 0 0 1px rgba(16, 37, 66, .08); }
+.glt--card[data-state="soon"] .glt-ic { color: var(--glp-red); }
+.glt--card[data-state="soon"] .glt-u b { background: #eef1f5; color: var(--glp-navy); }
+@media (max-width: 420px) { .glt--card[data-state="soon"] .glt-ic, .glt--card[data-state="soon"] .glt-u-s { display: none; } .glt--card[data-state="soon"] .glt-label { white-space: nowrap; } }
 
 /* product page */
 .glt--single { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 12px; width: 100%; margin: 10px 0 4px; padding: 12px 14px; border-radius: 18px; border: 1px solid #f4d5d8; background: linear-gradient(135deg, #fff6f6, #fff 70%); color: var(--glp-navy); }
