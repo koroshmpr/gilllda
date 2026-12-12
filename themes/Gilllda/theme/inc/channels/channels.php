@@ -33,6 +33,7 @@ require GL_CH_DIR . '/options.php';
 require GL_CH_DIR . '/compose.php';
 require GL_CH_DIR . '/send.php';
 require GL_CH_DIR . '/legacy.php';
+require GL_CH_DIR . '/bale-sync.php';
 
 if ( is_admin() ) {
 	require GL_CH_DIR . '/admin.php';

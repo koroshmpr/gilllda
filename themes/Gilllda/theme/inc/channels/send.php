@@ -599,7 +599,7 @@ function gl_ch_drip_tick() {
 	while ( $queue ) {
 		$id = array_shift( $queue );
 		update_option( 'gl_ch_backlog', $queue, false );
-		if ( gl_ch_blocked_reason( $id ) || get_post_meta( $id, '_gl_ch_skip', true ) || in_array( gl_ch_post_status( $id ), array( 'sent', 'partial' ), true ) ) {
+		if ( gl_ch_blocked_reason( $id ) || get_post_meta( $id, '_gl_ch_skip', true ) || ! gl_ch_missing_channels( $id ) ) { // already in every active channel
 			continue;
 		}
 		gl_ch_dispatch( $id );
