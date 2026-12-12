@@ -127,7 +127,7 @@ h1,h2{font-weight:900;line-height:1.15;text-align:center;background:linear-gradi
 #deg b{display:block;font-size:150px;font-weight:900;line-height:1;color:#fff}
 #deg span{display:block;margin-top:6px;font-size:40px;font-weight:700;color:rgba(255,255,255,.75)}
 .chip{white-space:nowrap;display:flex;gap:22px;align-items:center;padding:26px 30px;border-radius:34px;background:rgba(14,22,40,.9);border:2px solid rgba(255,255,255,.12);box-shadow:0 40px 80px -30px rgba(0,0,0,.9)}
-.chip i{flex:none;width:76px;height:76px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(140deg,var(--tint),color-mix(in oklab,var(--tint) 55%,#000));font-style:normal;font-size:38px;color:#fff}
+.chip i{flex:none;width:76px;height:76px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(140deg,#c4142b,#7d0512);font-style:normal;font-size:38px;color:#fff}
 .chip b{display:block;font-size:42px;line-height:1.3}
 .chip small{display:block;font-size:30px;color:rgba(255,255,255,.66);margin-top:4px}
 #detail{inset:0;background:radial-gradient(90% 60% at 50% 55%,#132a50,#070b14 75%)}
@@ -146,7 +146,7 @@ h1,h2{font-weight:900;line-height:1.15;text-align:center;background:linear-gradi
 #now{display:flex;justify-content:center;align-items:baseline;gap:20px;margin-top:6px}
 #now b{font-size:128px;font-weight:900;color:#fff;letter-spacing:-.01em}
 #now small{font-size:44px;color:rgba(255,255,255,.7)}
-#offb{display:inline-block;margin-top:24px;padding:14px 38px;border-radius:999px;background:var(--tint);font-size:48px;font-weight:900;color:#fff;box-shadow:0 20px 60px -10px color-mix(in oklab,var(--tint) 85%,transparent)}
+#offb{display:inline-block;margin-top:24px;padding:14px 38px;border-radius:999px;background:#b30a1f;font-size:48px;font-weight:900;color:#fff;box-shadow:0 20px 60px -10px rgba(179,10,31,.8)}
 #end{inset:0}
 #end .k{position:absolute;left:0;right:0;top:372px}
 #end h2{position:absolute;left:0;right:0;top:420px;font-size:80px}

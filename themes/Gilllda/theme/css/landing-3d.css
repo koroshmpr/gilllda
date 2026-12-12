@@ -54,8 +54,9 @@
 .lp3__ch{position:relative}
 .lp3__intro{order:-1}
 .lp3 .lp-eyebrow{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:var(--lp-ink)}
-.lp3 .lp-title{background:linear-gradient(180deg,#fff 30%,rgba(255,255,255,.62));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lp3 .lp-word>span{padding-bottom:.06em}
+/* gradient per word: clipping on the h1 hides words that animate on their own layer (Chrome) */
+.lp3 .lp-title{color:#fff}
+.lp3 .lp-word>span{padding-bottom:.06em;color:transparent;background:linear-gradient(180deg,#fff 30%,rgba(255,255,255,.62));-webkit-background-clip:text;background-clip:text}
 .lp3 .lp-word:last-child>span{color:transparent;background:linear-gradient(120deg,#fff,color-mix(in oklab,var(--lp-accent) 40%,#ffd9c7));-webkit-background-clip:text;background-clip:text}
 .lp3 .lp-lead{color:var(--lp-muted)}
 .lp3 .lp-price del{color:rgba(255,255,255,.45)}

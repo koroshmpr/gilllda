@@ -115,8 +115,15 @@ function gl_lp_turntable(array $d) {
             break;
         }
     }
+    // An image shared by variations of different colours (e.g. every variation left on the main photo) says nothing.
+    $img_colors = [];
     foreach ($d['variations'] as $v) {
-        if (!$v['image'] || !$color_opt || empty($v['attrs'][$color_opt['key']])) {
+        if ($v['image'] && $color_opt && !empty($v['attrs'][$color_opt['key']])) {
+            $img_colors[$v['image']][$v['attrs'][$color_opt['key']]] = true;
+        }
+    }
+    foreach ($d['variations'] as $v) {
+        if (!$v['image'] || !$color_opt || empty($v['attrs'][$color_opt['key']]) || count($img_colors[$v['image']]) > 1) {
             continue;
         }
         $a = gl_lp_angle_of($v['image']);

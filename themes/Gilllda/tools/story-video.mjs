@@ -38,6 +38,16 @@ await p.evaluateOnNewDocument((css) => {
 		}
 	}).observe(document, { childList: true, subtree: true });
 }, SAFE_CSS);
+// THEME_CSS=1: serve the local theme's landing CSS instead of the live one (preview unreleased style fixes)
+if (process.env.THEME_CSS) {
+	const { readFileSync } = await import('fs');
+	const dir = new URL('../theme/css/', import.meta.url);
+	await p.setRequestInterception(true);
+	p.on('request', (r) => {
+		const m = r.url().match(/\/css\/(landing(?:-3d)?\.css)/);
+		m ? r.respond({ status: 200, contentType: 'text/css', body: readFileSync(new URL(m[1], dir)) }) : r.continue();
+	});
+}
 await p.goto(url, { waitUntil: 'networkidle2', timeout: 90000 });
 await p.evaluate(
 	(price, regular, priceTxt, regTxt, off) => {
