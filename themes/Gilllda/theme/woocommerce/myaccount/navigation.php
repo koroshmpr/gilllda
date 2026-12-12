@@ -37,8 +37,10 @@ do_action( 'woocommerce_before_account_navigation' );
 		<!-- Profile -->
 		<div class="relative flex items-center gap-3 p-3 lg:flex-col lg:items-start lg:gap-4 lg:p-5">
 			<div class="pointer-events-none absolute inset-x-0 top-0 hidden h-20 bg-gradient-to-l from-primary to-[#1d3a63] lg:block" aria-hidden="true"></div>
-			<span class="relative grid size-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-secondary text-base font-black text-white ring-4 ring-white lg:mt-6 lg:size-16 lg:text-xl" aria-hidden="true">
-				<?php echo esc_html( gl_acc_initials( $gl_user ) ); ?>
+			<span class="relative grid size-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-secondary text-white ring-4 ring-white lg:mt-6 lg:size-16">
+				<?php echo gl_acc_icon( 'user', 'size-6 lg:size-8' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<span class="absolute bottom-0 end-0 size-3.5 rounded-full bg-emerald-500 ring-2 ring-white lg:bottom-0.5 lg:end-0.5 lg:size-4" title="آنلاین"></span>
+				<span class="sr-only">وارد حساب شده‌اید</span>
 			</span>
 			<div class="relative min-w-0 flex-1">
 				<p class="truncate font-black text-primary lg:text-lg"><?php echo esc_html( $gl_user->display_name ); ?></p>

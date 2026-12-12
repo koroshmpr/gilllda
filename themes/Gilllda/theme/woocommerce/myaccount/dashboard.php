@@ -144,7 +144,7 @@ $gl_kpis = array(
 				<span class="grid size-10 place-items-center rounded-2xl <?php echo esc_attr( $gl_kpi['tone'] ); ?>"><?php echo gl_acc_icon( $gl_kpi['icon'], 'size-5' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 				<span class="min-w-0">
 					<span class="block text-xs text-gray-500"><?php echo esc_html( $gl_kpi['label'] ); ?></span>
-					<span class="mt-1 block truncate text-lg font-black text-primary"><?php echo esc_html( $gl_kpi['value'] ); ?></span>
+					<span class="mt-1 block break-words text-base font-black leading-7 text-primary sm:text-lg"><?php echo esc_html( $gl_kpi['value'] ); ?></span>
 				</span>
 			</a>
 		<?php endforeach; ?>

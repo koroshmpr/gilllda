@@ -189,25 +189,29 @@ function gl_store_panel() {
     $refresh = add_query_arg('gl_refresh', wp_create_nonce('gl_store_refresh'), wc_get_account_endpoint_url('dashboard'));
     ?>
     <section class="gl-store space-y-4" aria-labelledby="gl-store-title">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-            <div>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div class="min-w-0">
                 <p class="inline-flex items-center gap-2 text-sm font-bold text-secondary"><span class="h-0.5 w-6 bg-secondary" aria-hidden="true"></span>فقط برای مدیر</p>
-                <h2 id="gl-store-title" class="mt-1 text-xl font-black text-primary lg:text-2xl">پنل فروشگاه</h2>
+                <h2 id="gl-store-title" class="mt-1 flex flex-wrap items-baseline gap-x-3 text-xl font-black text-primary lg:text-2xl">
+                    پنل فروشگاه
+                    <span class="text-xs font-medium text-gray-400">به‌روز: <?= esc_html(gl_acc_num((new DateTimeImmutable('@' . (int) $d['at']))->setTimezone(wp_timezone())->format('H:i'))); ?></span>
+                </h2>
             </div>
-            <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                <span>به‌روز: <?= esc_html(gl_acc_num((new DateTimeImmutable('@' . (int) $d['at']))->setTimezone(wp_timezone())->format('H:i'))); ?></span>
-                <a href="<?= esc_url($refresh); ?>" class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 font-bold text-gray-600 transition hover:border-primary hover:text-primary"><?= gl_acc_icon('refresh', 'size-4'); // phpcs:ignore ?>به‌روزرسانی</a>
-                <a href="<?= esc_url(admin_url()); ?>" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 font-bold text-white transition hover:bg-secondary"><?= gl_acc_icon('dashboard', 'size-4'); // phpcs:ignore ?>پیشخوان وردپرس</a>
+            <div class="grid grid-cols-2 gap-2 text-sm sm:flex sm:shrink-0">
+                <a href="<?= esc_url($refresh); ?>" class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 font-bold text-gray-600 transition hover:border-primary hover:text-primary"><?= gl_acc_icon('refresh', 'size-4'); // phpcs:ignore ?>به‌روزرسانی</a>
+                <a href="<?= esc_url(admin_url()); ?>" class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-4 font-bold text-white transition hover:bg-secondary"><?= gl_acc_icon('dashboard', 'size-4'); // phpcs:ignore ?>مدیریت سایت</a>
             </div>
         </div>
 
-        <!-- فروش و بازدید -->
-        <div class="grid gap-3 sm:grid-cols-3">
-            <?php foreach ($tiles as $i => [$label, $s, $u]) : ?>
-                <div class="min-w-0 rounded-3xl border border-gray-100 bg-white p-4 shadow-sm <?= $i === 0 ? 'ring-1 ring-secondary/15' : ''; ?>">
-                    <p class="text-xs font-bold text-gray-500"><?= esc_html($label); ?></p>
-                    <p class="mt-1 truncate text-xl font-black text-primary"><?= esc_html(gl_store_money($s[0])); ?></p>
-                    <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
+        <!-- فروش و بازدید: امروز برجسته (تمام‌عرض در موبایل)، ۷ و ۳۰ روز کنار هم -->
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <?php foreach ($tiles as $i => [$label, $s, $u]) :
+                $hero = $i === 0; ?>
+                <div class="min-w-0 rounded-3xl p-4 <?= $hero ? 'relative col-span-2 overflow-hidden bg-gradient-to-l from-primary to-[#1f3d68] text-white shadow-[0_14px_30px_-18px_rgba(16,37,66,0.8)] sm:col-span-1' : 'border border-gray-100 bg-white shadow-sm'; ?>">
+                    <?php if ($hero) : ?><span class="pointer-events-none absolute -top-10 -left-8 size-28 rounded-full bg-secondary/40 blur-2xl" aria-hidden="true"></span><?php endif; ?>
+                    <p class="relative text-xs font-bold <?= $hero ? 'text-white/70' : 'text-gray-500'; ?>"><?= esc_html($label); ?></p>
+                    <p class="relative mt-1 break-words font-black <?= $hero ? 'text-2xl sm:text-xl' : 'text-base text-primary sm:text-xl'; ?>"><?= esc_html(gl_store_money($s[0])); ?></p>
+                    <p class="relative mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs <?= $hero ? 'text-white/70' : 'text-gray-500'; ?>">
                         <span><?= esc_html($n($s[1])); ?> سفارش</span>
                         <?php if ($v) : ?><span><?= esc_html($n($u)); ?> بازدیدکننده</span><?php endif; ?>
                     </p>
@@ -261,8 +265,8 @@ function gl_store_panel() {
         </div>
 
         <div class="grid gap-4 lg:grid-cols-2">
-            <!-- آخرین سفارش‌ها -->
-            <div class="rounded-3xl border border-gray-100 bg-white shadow-sm">
+            <!-- آخرین سفارش‌ها (min-w-0: بدون آن عنوان‌های بلندِ truncate ستون گرید را پهن می‌کنند و صفحه در موبایل بیرون می‌زند) -->
+            <div class="min-w-0 rounded-3xl border border-gray-100 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 sm:px-5">
                     <p class="font-black text-primary">آخرین سفارش‌ها</p>
                     <a href="<?= esc_url($o_url()); ?>" class="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-gray-500 hover:text-primary">همه<?= gl_acc_icon('chevron', 'size-4'); // phpcs:ignore ?></a>
@@ -277,13 +281,15 @@ function gl_store_panel() {
                         $name = trim($o->get_billing_first_name() . ' ' . $o->get_billing_last_name()) ?: 'مشتری';
                         ?>
                         <li>
-                            <a href="<?= esc_url($o->get_edit_order_url()); ?>" class="flex min-h-14 items-center gap-3 px-4 py-2.5 transition hover:bg-gray-50 sm:px-5">
-                                <span class="min-w-0 flex-1">
-                                    <span class="block truncate text-sm font-bold text-gray-800"><?= esc_html('#' . gl_acc_num($o->get_order_number()) . ' · ' . $name); ?></span>
-                                    <span class="block text-xs text-gray-500"><?= esc_html(gl_acc_date($o->get_date_created(), true, false)); ?></span>
+                            <a href="<?= esc_url($o->get_edit_order_url()); ?>" class="block min-h-14 px-4 py-3 transition hover:bg-gray-50 sm:px-5">
+                                <span class="flex items-center gap-3">
+                                    <span class="min-w-0 flex-1 truncate text-sm font-bold text-gray-800"><?= esc_html('#' . gl_acc_num($o->get_order_number()) . ' · ' . $name); ?></span>
+                                    <span class="shrink-0 text-sm font-black text-primary"><?= esc_html(gl_store_money($o->get_total())); ?></span>
                                 </span>
-                                <span class="shrink-0 text-sm font-bold text-gray-700"><?= esc_html(gl_store_money($o->get_total())); ?></span>
-                                <?= gl_acc_status_chip($o); // phpcs:ignore ?>
+                                <span class="mt-1.5 flex items-center justify-between gap-3">
+                                    <span class="min-w-0 truncate text-xs text-gray-500"><?= esc_html(gl_acc_date($o->get_date_created(), true, false)); ?></span>
+                                    <?= gl_acc_status_chip($o, 'shrink-0 !py-0.5'); // phpcs:ignore ?>
+                                </span>
                             </a>
                         </li>
                     <?php endforeach; ?>
@@ -291,9 +297,9 @@ function gl_store_panel() {
                 </ul>
             </div>
 
-            <div class="space-y-4">
+            <div class="min-w-0 space-y-4">
                 <!-- پرفروش‌ها -->
-                <div class="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+                <div class="min-w-0 rounded-3xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
                     <p class="mb-3 font-black text-primary">پرفروش‌های ۳۰ روز</p>
                     <?php if ($d['top']) : ?>
                         <ol class="space-y-2">
@@ -316,12 +322,12 @@ function gl_store_panel() {
                 <div class="rounded-3xl border <?= $d['low_n'] ? 'border-red-100 bg-red-50/40' : 'border-gray-100 bg-white'; ?> p-4 shadow-sm sm:p-5">
                     <div class="mb-3 flex items-center justify-between gap-2">
                         <p class="font-black text-primary">ناموجودها</p>
-                        <a href="<?= esc_url(admin_url('edit.php?post_type=product&stock_status=outofstock')); ?>" class="text-xs font-bold text-gray-500 hover:text-primary"><?= esc_html($n($d['low_n'])); ?> محصول</a>
+                        <a href="<?= esc_url(admin_url('edit.php?post_type=product&stock_status=outofstock')); ?>" class="inline-flex min-h-11 items-center text-xs font-bold text-gray-500 hover:text-primary"><?= esc_html($n($d['low_n'])); ?> محصول</a>
                     </div>
                     <?php if ($d['low_ids']) : ?>
                         <div class="flex flex-wrap gap-2">
                             <?php foreach ($d['low_ids'] as $pid) : ?>
-                                <a href="<?= esc_url(get_edit_post_link($pid)); ?>" class="inline-flex min-h-9 items-center rounded-full border border-red-100 bg-white px-3 text-xs font-bold text-gray-700 hover:text-secondary"><?= esc_html(get_the_title($pid)); ?></a>
+                                <a href="<?= esc_url(get_edit_post_link($pid)); ?>" class="block max-w-full truncate rounded-full border border-red-100 bg-white px-3 text-xs font-bold leading-9 text-gray-700 hover:text-secondary" title="<?= esc_attr(get_the_title($pid)); ?>"><?= esc_html(get_the_title($pid)); ?></a>
                             <?php endforeach; ?>
                         </div>
                     <?php else : ?>

@@ -20,18 +20,23 @@ $svg_args = array('size' => $args['svgSize'] ?? '', 'class' => $args['svgClass']
         <?php if (is_user_logged_in()) :
             $current_user = wp_get_current_user();
             $first_word = explode(' ', trim($current_user->display_name))[0];
-            $first_letter = mb_substr($first_word, 0, 1, 'UTF-8');
+            // Green dot = logged in (logged-out visitors get the bare icon).
+            $online_dot = '<span class="absolute -bottom-0.5 -end-1 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden="true"></span>';
             ?>
 
             <p class="max-lg:hidden px-3 flex items-center gap-1 text-sm">
-                <?php
-                get_template_part('template-parts/svg/person', null, $svg_args);?>
+                <span class="relative inline-flex shrink-0">
+                    <?php get_template_part('template-parts/svg/person', null, $svg_args); ?>
+                    <?= $online_dot; // phpcs:ignore ?>
+                </span>
                 <span class="mt-1"><?php echo esc_html($first_word); ?></span>
             </p>
 
-            <p class="lg:hidden flex justify-center items-center leading-auto <?= !$args['active'] ? 'border border-gray-300 pt-2 p-1 text-sm size-8.5 bg-gray-50  absolute top-1/2 start-1/2 translate-x-1/2 -translate-y-1/2  rounded-full' : ''; ?>">
-                <?php echo esc_html($first_letter); ?>
-            </p>
+            <span class="lg:hidden relative inline-flex shrink-0">
+                <?php get_template_part('template-parts/svg/person', null, $svg_args); ?>
+                <?= $online_dot; // phpcs:ignore ?>
+                <span class="sr-only">حساب کاربری (وارد شده‌اید)</span>
+            </span>
 
         <?php else : ?>
             <?php
