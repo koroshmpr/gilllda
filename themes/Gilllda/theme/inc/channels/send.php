@@ -205,10 +205,17 @@ function gl_ch_send_to( $post_id, $net, $chat ) {
 			$fields['caption'] = mb_substr( $m['plain'], 0, GL_CH_CAPTION_MAX );
 			$r                 = gl_ch_multipart( $net, 'sendPhoto', $fields, array( 'photo' => $files[0] ) );
 		}
-		if ( ! $r[0] ) {
-			$notes[] = 'ارسال تصویر ناموفق بود (' . $r[1] . ')؛ متن بدون تصویر ارسال شد';
-			$r       = null;
+		if ( ! $r[0] && ! preg_match( '/not found|chat|forbidden|rights|admin/i', $r[1] ) ) {
+			sleep( 3 ); // one more try: an upload can time out once
+			$r = gl_ch_multipart( $net, 'sendPhoto', $fields, array( 'photo' => $files[0] ) );
 		}
+	}
+	// A post that should have a photo is never sent as bare text: fail now, the queue retries later.
+	if ( $m['photos'] && ( ! $files || ( null !== $r && ! $r[0] ) ) ) {
+		foreach ( $temps as $t ) {
+			wp_delete_file( $t );
+		}
+		return array( false, 'عکس ارسال نشد' . ( $r ? ' (' . $r[1] . ')' : ' (فایل عکس آماده نشد)' ) . '؛ بدون عکس منتشر نشد و دوباره تلاش می‌شود', 0 );
 	}
 	foreach ( $temps as $t ) {
 		wp_delete_file( $t );
