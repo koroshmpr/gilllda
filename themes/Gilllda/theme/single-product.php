@@ -11,10 +11,7 @@ wp_reset_postdata();
 		?>
 	</section>
 
-<?php
-// Customer gallery strip «این کیف در دست مشتریان» (inc/showcase/showcase.php).
-do_action( 'gl_product_showcase' );
-?>
+<?php // Customer photos: product gallery (after the product images) + «عکس‌های مشتریان» in product-content.php. ?>
 
 <div id="comments-section"
 		 class="bg-white relative"

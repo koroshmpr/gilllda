@@ -356,22 +356,51 @@ add_filter(
 	2
 );
 
-/** «عکس‌های مشتریان از این کیف» under the product summary. */
-add_action(
-	'gl_product_showcase',
-	static function () {
-		$product = function_exists( 'wc_get_product' ) ? wc_get_product( get_queried_object_id() ) : null;
-		if ( ! $product ) {
-			return;
-		}
-		$ids = array_values( array_filter( gl_sc_items( array( 'product' => $product->get_id(), 'limit' => 12 ) ), 'gl_sc_photo_ids' ) );
+/**
+ * Customer photos of one product, for the product page: approved, public «تجربه مشتریان» items
+ * (gl_showcase, meta gls_product) first, then legacy «نمونه کار» posts (portfolio + ACF related_product).
+ * Used by the product gallery (slides after the product images, tab «عکس‌های خریداران») and the
+ * «عکس‌های مشتریان» section in the product tabs (template-parts/product/single/product-*.php).
+ *
+ * @return array{items:int[], photos:int[], legacy:int[]} showcase ids, all photo attachment ids, legacy portfolio ids.
+ */
+function gl_product_customer_photos( $product_id ) {
+	static $cache = array();
+	$product_id = (int) $product_id;
+	if ( isset( $cache[ $product_id ] ) ) {
+		return $cache[ $product_id ];
+	}
+	$items  = array();
+	$photos = array();
+	foreach ( gl_sc_items( array( 'product' => $product_id, 'limit' => 12 ) ) as $sid ) {
+		$ids = gl_sc_photo_ids( $sid );
 		if ( $ids ) {
-			echo '<div class="container max-lg:px-3">';
-			get_template_part( 'template-parts/showcase/product', 'strip', array( 'ids' => $ids, 'product' => $product ) );
-			echo '</div>';
+			$items[] = $sid;
+			foreach ( $ids as $aid ) {
+				$photos[ $aid ] = $aid;
+			}
 		}
 	}
-);
+	$legacy = post_type_exists( 'portfolio' ) ? get_posts(
+		array(
+			'post_type'      => 'portfolio',
+			'posts_per_page' => 10,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_query'     => array( array( 'key' => 'related_product', 'value' => $product_id, 'compare' => 'LIKE' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	) : array();
+	$legacy = array_values( array_filter( $legacy, 'has_post_thumbnail' ) );
+	foreach ( $legacy as $pid ) {
+		$aid            = (int) get_post_thumbnail_id( $pid );
+		$photos[ $aid ] = $aid;
+	}
+	return $cache[ $product_id ] = array(
+		'items'  => $items,
+		'photos' => array_values( $photos ),
+		'legacy' => $legacy,
+	);
+}
 
 /** Photos the customer sent, under their product review (theme comment callback + WooCommerce review template). */
 function gl_sc_review_photos( $comment ) {

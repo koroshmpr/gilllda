@@ -44,6 +44,7 @@ if (!is_array($popular)) {
 
 // Customer care links (only pages that exist)
 $care = array_filter([
+    'تجربه مشتریان'        => function_exists('gl_sc_gallery_url') ? gl_sc_gallery_url() : '',
     'سوالات متداول'       => $page_url('faq'),
     'قوانین و شرایط بازگشت' => $page_url('refund_returns'),
     'حساب کاربری و سفارش‌ها' => $woo_active ? wc_get_page_permalink('myaccount') : '',
@@ -53,8 +54,9 @@ $care = array_filter([
 ]);
 
 $col_title = 'flex w-full items-center justify-between gap-3 py-4 text-base font-black text-white lg:pointer-events-none lg:py-0 lg:pb-5';
-$link      = 'group inline-flex items-center gap-2 py-1.5 text-sm text-white/65 transition hover:text-white';
-$chev      = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="shrink-0 opacity-0 transition group-hover:-translate-x-0.5 group-hover:opacity-100" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
+// Links read as links at rest too (visible chevron, brighter text); hover = white + underline.
+$link      = 'group inline-flex items-center gap-2 py-1.5 text-sm text-white/80 underline-offset-4 decoration-white/40 transition hover:text-white hover:underline';
+$chev      = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="shrink-0 opacity-70 transition group-hover:-translate-x-0.5 group-hover:opacity-100" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
 $toggle    = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" class="shrink-0 transition lg:hidden" :class="open ? \'rotate-180\' : \'\'" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 ?>
 

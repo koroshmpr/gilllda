@@ -7,17 +7,8 @@ $gallery_ids = $product->get_gallery_image_ids();
 $product_images = array_merge([$thumbnail_id], $gallery_ids);
 $product_count = count($product_images);
 
-$portfolio_args = [
-    'post_type' => 'portfolio',
-    'meta_query' => [['key' => 'related_product', 'value' => get_the_id(), 'compare' => 'like']]
-];
-$portfolio_query = new WP_Query($portfolio_args);
-$portfolio_images = [];
-while ($portfolio_query->have_posts()) {
-    $portfolio_query->the_post();
-    if (has_post_thumbnail()) $portfolio_images[] = get_post_thumbnail_id();
-}
-wp_reset_postdata();
+// Customer photos («تجربه مشتریان» + legacy «نمونه کار»), shown after the product images under the tab «عکس‌های خریداران».
+$portfolio_images = function_exists('gl_product_customer_photos') ? gl_product_customer_photos(get_the_ID())['photos'] : [];
 
 $all_slides = array_merge($product_images, $portfolio_images);
 
@@ -79,6 +70,10 @@ $total_grid_items = count($grid_images);
                          src="<?= esc_url(wp_get_attachment_image_url($image_id, 'medium')); ?>"
                          alt="<?= esc_attr(get_the_title()); ?>">
 
+                    <?php if ($index >= count($gallery_ids) && !($is_fourth_item && $has_more)) : ?>
+                        <span class="pointer-events-none absolute bottom-1 start-1 rounded-full bg-white/90 px-2 text-[10px] font-bold leading-5 text-primary shadow-sm">مشتری</span>
+                    <?php endif; ?>
+
                     <?php if ($is_fourth_item && $has_more) : ?>
                         <div class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white backdrop-blur-[2px]">
                             <span class="text-lg font-black">+<?= $total_grid_items - 3 ?></span>
@@ -125,23 +120,23 @@ $total_grid_items = count($grid_images);
                     </div>
                 </div>
 
-                <div class="flex-1 overflow-hidden p-4 flex flex-col">
-                    <div class="swiper main-modal-slider w-full flex-1" data-portfolio-start="<?= $product_count; ?>">
+                <div class="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
+                    <div class="swiper main-modal-slider min-h-0 w-full flex-1" data-portfolio-start="<?= $product_count; ?>">
                         <div class="swiper-wrapper">
                             <?php foreach ($all_slides as $id) : ?>
-                                <div class="swiper-slide flex items-center justify-center bg-gray-50/50">
+                                <div class="swiper-slide !flex !h-full items-center justify-center bg-gray-50/50">
                                     <img width="400" height="400"
                                          alt="<?= the_title(); ?>-image-<?= $id; ?>"
                                          x-bind:src="modalOpen ? '<?= wp_get_attachment_image_url($id, 'full'); ?>' : null"
                                          loading="lazy"
-                                         class="size-full max-h-full max-w-full object-contain rounded-md transition-opacity duration-300">
+                                         class="block h-auto w-auto max-h-full max-w-full object-contain rounded-md transition-opacity duration-300">
                                     <div class="swiper-lazy-preloader swiper-lazy-preloader-black"></div>
                                 </div>
                             <?php endforeach; ?>
                         </div>
                     </div>
 
-                    <div class="swiper thumb-modal-slider w-full h-20 mt-6 px-10">
+                    <div class="swiper thumb-modal-slider w-full h-20 mt-6 px-10 shrink-0">
                         <div class="swiper-wrapper">
                             <?php foreach ($all_slides as $id) : ?>
                                 <div class="swiper-slide cursor-pointer hover:scale-105 opacity-40 transition-all duration-300 [.swiper-slide-thumb-active&]:opacity-100 scale-95 [.swiper-slide-thumb-active&]:scale-100 border border-transparent [.swiper-slide-thumb-active&]:!border-primary !w-16 !h-16 bg-gray-100">
