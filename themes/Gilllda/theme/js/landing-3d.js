@@ -87,7 +87,11 @@
 
 	/* ---------- poses ---------- */
 	var wide = false, vw = 0, vh = 0;
-	function measure() { vw = innerWidth; vh = innerHeight; wide = vw >= 1024; }
+	function measure() {
+		// phones resize the viewport when the address bar hides/shows; re-posing on that makes the bag jump
+		if (vw && innerWidth === vw && Math.abs(innerHeight - vh) < 160 && matchMedia('(pointer: coarse)').matches) return false;
+		vw = innerWidth; vh = innerHeight; wide = vw >= 1024; return true;
+	}
 	measure();
 	function pose(key) {
 		if (wide) {
@@ -108,13 +112,14 @@
 	// progress = what is drawn; target = where the scroll is. Drawing eases toward the scroll
 	// (frame-rate independent), so wheel steps and flicks turn into one continuous, buttery motion.
 	var progress = -1, target = 0, lastT = 0;
+	var touch = matchMedia('(pointer: coarse)').matches; // native touch scrolling is already smooth: no extra easing
 	function readScroll(now) {
 		var r = root.getBoundingClientRect();
 		var range = root.offsetHeight - vh;
 		target = range > 0 ? clamp(-r.top / range, 0, 1) : 0;
-		if (progress < 0 || Math.abs(target - progress) > 0.2) progress = target;
+		if (progress < 0 || touch || Math.abs(target - progress) > 0.5) { progress = target; lastT = now; return false; }
 		var dt = Math.min(64, now - (lastT || now)); lastT = now;
-		var k = 1 - Math.pow(1 - 0.14, dt / 16.67);
+		var k = 1 - Math.pow(1 - 0.32, dt / 16.67);
 		progress += (target - progress) * k;
 		if (Math.abs(target - progress) < 0.00015) progress = target;
 		return progress !== target;
@@ -257,7 +262,7 @@
 		}).observe(root);
 	}
 	addEventListener('scroll', kick, { passive: true });
-	addEventListener('resize', function () { measure(); fitGl(); kick(); }, { passive: true });
+	addEventListener('resize', function () { if (measure()) { fitGl(); kick(); } }, { passive: true });
 	kick();
 
 	if (matchMedia('(hover: hover) and (min-width: 1024px)').matches) {
@@ -343,7 +348,10 @@
 	if (!reduce && panels.length) {
 		html.classList.add('lp-stack');
 		var vh = innerHeight;
-		var place = function () {
+		var coarse = matchMedia('(pointer: coarse)').matches, lastW = innerWidth;
+		var place = function (e) {
+			if (e && e.type === 'resize' && coarse && innerWidth === lastW && Math.abs(innerHeight - vh) < 160) return;
+			lastW = innerWidth;
 			vh = innerHeight;
 			panels.forEach(function (el) { el.style.top = Math.min(0, vh - el.offsetHeight) + 'px'; });
 			tick();
@@ -357,8 +365,9 @@
 				var c = nt >= vh * 0.6 ? 0 : nt <= 0 ? 1 : 1 - nt / (vh * 0.6); // recede only once the next card covers ~40%
 				if (c === el._c) continue;
 				el._c = c;
-				el.style.setProperty('--sc', (1 - 0.06 * c).toFixed(4));
-				el.style.setProperty('--dim', (0.65 * c).toFixed(3));
+				el.style.setProperty('--sc', (1 - 0.04 * c).toFixed(4));
+				el.style.setProperty('--dim', (0.55 * c).toFixed(3));
+				el.classList.toggle('is-receding', c > 0 && c < 1);
 			}
 		};
 		addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
@@ -403,7 +412,6 @@
 			html.style.scrollBehavior = 'auto';
 			window.scrollTo(0, y);
 			html.style.scrollBehavior = '';
-			if (history.replaceState) history.replaceState(null, '', '#' + id);
 			requestAnimationFrame(function () {
 				curtain.className = 'lp-curtain is-out';
 				el.classList.add('lp-arrive');

@@ -4,6 +4,16 @@
 
 	var dataEl = document.getElementById('gl-lp-data');
 	if (!dataEl) return;
+
+	/* ---------- a refresh always starts at the top (no scroll restore, no #hash jump) ---------- */
+	if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+	if (location.hash && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+	var toTop = function () { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); document.documentElement.style.scrollBehavior = ''; };
+	toTop();
+	// once more after load (late restores), unless the visitor already started scrolling
+	var touched = false, mark = function () { touched = true; };
+	['wheel', 'touchstart', 'keydown'].forEach(function (t) { addEventListener(t, mark, { passive: true, once: true }); });
+	if (document.readyState !== 'complete') addEventListener('load', function () { if (!touched) toTop(); });
 	var P = JSON.parse(dataEl.textContent || '{}');
 	var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	var $ = function (s, c) { return (c || document).querySelector(s); };

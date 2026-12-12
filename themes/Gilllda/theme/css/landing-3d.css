@@ -249,6 +249,7 @@ html.lp-is3d{
 .lp-stack .lp-is3d .lp-section,.lp-stack.lp-is3d .lp-section,.lp-stack.lp-is3d .lp-final{position:sticky;background-color:#070b14;border-radius:36px 36px 0 0;border-top:1px solid rgba(255,255,255,.08);box-shadow:0 -40px 80px -20px rgba(0,0,0,.65);transform:scale(var(--sc,1));transform-origin:50% 0;overflow:clip}
 .lp-stack.lp-is3d .lp-final{background-color:#070b14}
 .lp-stack.lp-is3d .lp-section::after,.lp-stack.lp-is3d .lp-final::after{content:"";position:absolute;inset:0;z-index:20;background:#03050a;opacity:var(--dim,0);pointer-events:none;border-radius:inherit}
+.lp-stack.lp-is3d .is-receding{will-change:transform}
 .lp-stack.lp-is3d .lp-buy__media{position:relative;top:0}
 @media (max-width:767px){.lp-stack.lp-is3d .lp-section,.lp-stack.lp-is3d .lp-final{border-radius:26px 26px 0 0}}
 
