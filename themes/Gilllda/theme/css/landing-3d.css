@@ -144,8 +144,11 @@
 	.lp3.is-live .lp3__intro .lp-title{font-size:clamp(2.6rem,12vw,3.8rem);line-height:1.15}
 	.lp3.is-live .lp3__intro .lp-lead{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.95rem;margin-top:.5rem;line-height:1.9}
 	.lp3.is-live .lp3__intro .lp-eyebrow{margin-bottom:.5rem}
-	.lp3.is-live .lp3__introfoot{margin-top:.9rem;flex-wrap:nowrap;justify-content:space-between}
-	.lp3.is-live .lp3__introfoot .lp-btn{flex:1;max-width:240px}
+	.lp3.is-live .lp3__introfoot{margin-top:.8rem;flex-direction:column;align-items:stretch;gap:.7rem}
+	.lp3.is-live .lp3__introfoot .lp-price{flex-wrap:nowrap;justify-content:center;gap:.6rem;white-space:nowrap}
+	.lp3.is-live .lp3__introfoot .lp-price strong{font-size:1.65rem}
+	.lp3.is-live .lp3__introfoot .lp-price del{font-size:.9rem}
+	.lp3.is-live .lp3__introfoot .lp-btn{width:100%;min-height:52px;white-space:nowrap}
 	.lp3.is-live .lp3__hint{bottom:16px;font-size:.75rem}
 	.lp3.is-live .lp3__hint i{width:18px;height:28px}
 	.lp3.is-live .lp3__label{top:calc(96px + var(--lp-ab,0px))}
