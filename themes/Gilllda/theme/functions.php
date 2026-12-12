@@ -233,6 +233,7 @@ require get_template_directory() . '/inc/post-type-functions/post-view.php';
 require get_template_directory() . '/inc/post-type-functions/post-rating.php';
 require get_template_directory() . '/inc/post-type-functions/toc.php';
 require get_template_directory() . '/inc/blog/magazine.php';
+require get_template_directory() . '/inc/blog/author-page.php';
 require get_template_directory() . '/inc/post-type-functions/comments-field.php';
 require get_template_directory() . '/inc/post-type-functions/inline-ads.php';
 //product functions

@@ -291,31 +291,12 @@ while (have_posts()) :
                         </div>
                     <?php endif; ?>
 
-                    <?php if ($products) :
-                        $side = array_slice($products, 0, 3);
-                        $n    = count($side); ?>
-                        <!-- The post's related products (dashboard field «محصولات مرتبط»): one banner each;
-                             several → swipeable (CSS scroll-snap) with dots. -->
-                        <div class="shrink-0" aria-label="محصولات این مقاله"
-                             <?php if ($n > 1) : ?>x-data="{ i: 0 }"<?php endif; ?>>
-                            <div class="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                                 <?php if ($n > 1) : ?>x-ref="track" @scroll.debounce.80ms="i = Math.round(Math.abs($el.scrollLeft) / $el.clientWidth)"<?php endif; ?>>
-                                <?php foreach ($side as $prod) : ?>
-                                    <div class="w-full shrink-0 snap-center">
-                                        <?php get_template_part('template-parts/blog/single/side-product', null, ['product' => $prod]); ?>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                            <?php if ($n > 1) : ?>
-                                <div class="mt-2.5 flex justify-center gap-1.5">
-                                    <?php for ($d = 0; $d < $n; $d++) : ?>
-                                        <button type="button" class="flex min-h-6 items-center px-0.5" aria-label="محصول <?= esc_attr(gl_fa_num($d + 1)); ?>"
-                                                @click="$refs.track.children[<?= $d; ?>].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })">
-                                            <span class="block h-1.5 rounded-full transition-all duration-300" :class="i === <?= $d; ?> ? 'w-5 bg-secondary' : 'w-1.5 bg-gray-300'"></span>
-                                        </button>
-                                    <?php endfor; ?>
-                                </div>
-                            <?php endif; ?>
+                    <?php if ($products) : ?>
+                        <!-- The post's related products (dashboard field «محصولات مرتبط»): one 4:1 strip each. -->
+                        <div class="grid shrink-0 gap-2.5" aria-label="محصولات این مقاله">
+                            <?php foreach (array_slice($products, 0, 3) as $prod) :
+                                get_template_part('template-parts/blog/single/side-product', null, ['product' => $prod]);
+                            endforeach; ?>
                         </div>
                     <?php endif; ?>
                 </div>
