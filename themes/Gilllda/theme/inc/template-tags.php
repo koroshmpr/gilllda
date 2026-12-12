@@ -87,16 +87,7 @@ if ( ! function_exists( 'bluebox_entry_meta' ) ) :
 				);
 			}
 
-			/* translators: used between list items, there is a space after the comma. */
-			$tags_list = get_the_tag_list( '', __( ', ', 'bluebox' ) );
-			if ( $tags_list ) {
-				printf(
-				/* translators: 1: tags label, only visible to screen readers. 2: list of tags. */
-					'<span class="sr-only">%1$s</span>%2$s',
-					esc_html__( 'Tags:', 'bluebox' ),
-					$tags_list // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				);
-			}
+			// Tags are not used on this site (no tag archives).
 		}
 
 		// Comment count.
@@ -148,16 +139,7 @@ if ( ! function_exists( 'bluebox_entry_footer' ) ) :
 				);
 			}
 
-			/* translators: used between list items, there is a space after the comma. */
-			$tags_list = get_the_tag_list( '', __( ', ', 'bluebox' ) );
-			if ( $tags_list ) {
-				printf(
-				/* translators: 1: tags label, only visible to screen readers. 2: list of tags. */
-					'<span class="sr-only">%1$s</span>%2$s',
-					esc_html__( 'Tags:', 'bluebox' ),
-					$tags_list // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				);
-			}
+			// Tags are not used on this site (no tag archives).
 		}
 
 		// Comment count.

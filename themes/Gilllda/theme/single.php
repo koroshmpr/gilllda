@@ -256,14 +256,7 @@ while (have_posts()) :
 
                 <div class="mt-10"><?php get_template_part('template-parts/blog/single/author-box'); ?></div>
 
-                <?php $tags = get_the_tags();
-                if ($tags) : ?>
-                    <ul class="mt-8 flex flex-wrap gap-2" aria-label="برچسب‌ها">
-                        <?php foreach ($tags as $tag) : ?>
-                            <li><a href="<?= esc_url(get_tag_link($tag)); ?>" class="inline-flex min-h-9 items-center rounded-full border border-gray-200 px-3.5 text-xs font-bold text-gray-600 transition hover:border-secondary/40 hover:text-secondary">#<?= esc_html($tag->name); ?></a></li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
+                <?php // Tags are not used on this site (no tag archives) — no tag chips here. ?>
 
             </article>
 
