@@ -35,7 +35,7 @@
 	ga('view_item', { landing: 1 });
 
 	/* ---------- header: solid on scroll, hide on scroll down, progress ---------- */
-	var top = $('[data-top]'), bar = $('[data-bar]'), prog = $('[data-progress]'), buy = $('#lp-buy');
+	var top = $('[data-top]'), bar = $('[data-bar]'), prog = $('[data-progress]'), buy = $('#lp-buy'), story = $('[data-3d]');
 	var last = 0, ticking = false;
 	var adminBar = document.getElementById('wpadminbar');
 	function onScroll() {
@@ -48,7 +48,9 @@
 		if (bar && buy) {
 			var r = buy.getBoundingClientRect();
 			var inBuy = r.top < innerHeight * 0.8 && r.bottom > innerHeight * 0.2;
-			var on = y > innerHeight * 0.7 && !inBuy;
+			// the 3D story has its own buy card at the end: keep the bar out of the way while it plays
+			var inStory = story && story.getBoundingClientRect().bottom > innerHeight * 0.5;
+			var on = y > innerHeight * 0.7 && !inBuy && !inStory;
 			bar.classList.toggle('is-on', on);
 			bar.setAttribute('aria-hidden', on ? 'false' : 'true');
 			var link = bar.querySelector('a'); if (link) link.tabIndex = on ? 0 : -1;

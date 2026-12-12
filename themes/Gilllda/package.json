@@ -16,13 +16,15 @@
 		"postcss-nesting": "^13.0.1",
 		"prettier": "^3.5.3",
 		"prettier-plugin-tailwindcss": "^0.6.11",
-		"tailwindcss": "^4.0.13"
+		"tailwindcss": "^4.0.13",
+		"three": "^0.187.0"
 	},
 	"scripts": {
 		"development:tailwind:frontend": "npx postcss ./tailwind.css -o ./theme/style.css --verbose",
 		"development:tailwind:editor": "cross-env _TW_TARGET=editor npx postcss ./tailwind/tailwind-editor.css -o ./theme/style-editor.css",
 		"development:tailwind:editor:extra": "npx postcss ./tailwind/tailwind-editor-extra.css -o ./theme/style-editor-extra.css",
 		"development:esbuild": "npx esbuild ./javascript/script.js ./javascript/block-editor.js --target=esnext --bundle --outdir=./theme/js --out-extension:.js=.min.js",
+		"development:esbuild-gl": "npx esbuild ./javascript/landing-gl.js --bundle --format=iife --target=es2019 --outfile=./theme/js/landing-gl.min.js",
 		"development": "run-p \"development:**\"",
 		"dev": "npm run development",
 		"watch:tailwind:frontend": "npm run development:tailwind:frontend -- --watch",
@@ -40,6 +42,7 @@
 		"production:tailwind:editor": "npm run development:tailwind:editor -- --minify",
 		"production:tailwind:editor:extra": "npm run development:tailwind:editor:extra -- --minify",
 		"production:esbuild": "npm run development:esbuild -- --minify",
+		"production:esbuild-gl": "npm run development:esbuild-gl -- --minify --legal-comments=none",
 		"production": "run-p \"production:**\"",
 		"prod": "npm run production",
 		"zip": "node node_scripts/zip.js bluebox",

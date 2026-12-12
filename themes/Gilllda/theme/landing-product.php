@@ -17,6 +17,7 @@ if (!$product) {
     exit;
 }
 $d       = gl_lp_data($product);
+$is3d    = $d['set']['layout'] === '3d';
 $enabled = gl_lp_enabled($d['id']);
 $images  = $d['image_ids'];
 $hero_id = $images[0] ?? 0;
@@ -61,7 +62,7 @@ $product_json = [
 ];
 ?>
 <!doctype html>
-<html <?php language_attributes(); ?> class="lp-<?= esc_attr($d['mode']); ?>">
+<html <?php language_attributes(); ?> class="lp-<?= esc_attr($d['mode']); ?><?= $is3d ? ' lp-is3d' : ''; ?>">
 <head>
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -92,7 +93,7 @@ $product_json = [
             <?php endif; ?>
         </a>
         <nav class="lp-nav" aria-label="بخش‌های صفحه">
-            <a href="#lp-features">ویژگی‌ها</a>
+            <a href="<?= $is3d ? '#lp-story' : '#lp-features'; ?>"><?= $is3d ? 'معرفی' : 'ویژگی‌ها'; ?></a>
             <a href="#lp-gallery">گالری</a>
             <?php if ($d['reviews']) : ?><a href="#lp-reviews">نظرات</a><?php endif; ?>
             <a href="#lp-faq">سؤالات</a>
@@ -103,6 +104,9 @@ $product_json = [
 </header>
 
 <main id="lp-main">
+    <?php if ($is3d) :
+        include get_template_directory() . '/template-parts/landing/story-3d.php';
+    else : ?>
     <!-- ============ HERO ============ -->
     <section class="lp-hero" aria-labelledby="lp-title">
         <div class="lp-hero__bg" aria-hidden="true">
@@ -185,6 +189,8 @@ $product_json = [
         <a class="lp-scroll" href="#lp-features" aria-label="ادامه"><span></span></a>
     </section>
 
+    <?php endif; ?>
+
     <!-- ============ MARQUEE ============ -->
     <div class="lp-marquee" aria-hidden="true">
         <div class="lp-marquee__track">
@@ -194,6 +200,7 @@ $product_json = [
         </div>
     </div>
 
+    <?php if (!$is3d) : // the 3D story already shows the benefits around the bag ?>
     <!-- ============ FEATURES ============ -->
     <section id="lp-features" class="lp-section" aria-labelledby="lp-features-title">
         <div class="lp-wrap">
@@ -210,25 +217,58 @@ $product_json = [
             </div>
         </div>
     </section>
+    <?php endif; ?>
 
-    <!-- ============ GALLERY ============ -->
-    <?php if (count($images) > 1 || $d['video']) : ?>
+    <!-- ============ GALLERY (bento; a swipeable carousel on phones) ============ -->
+    <?php if (count($images) > 1 || $d['video']) :
+        $angle_names = [0 => 'نمای جلو', 45 => 'نمای سه‌رخ', 90 => 'نمای بغل', 180 => 'نمای پشت', 'top' => 'از بالا', 'inside' => 'داخل کیف'];
+        $tiles       = array_slice($images, 0, 10);
+        $tile_count  = count($tiles) + ($d['video'] ? 1 : 0);
+        // Desktop bento = 4 columns: the first tile is 2×2, then just enough tiles go 2-wide
+        // (lifestyle shots first) that the grid ends without holes.
+        $tile_size = array_fill(0, count($tiles), '');
+        $tile_size[0] = 'big';
+        $cells = 4 + (count($tiles) - 1) + ($d['video'] ? 4 : 0);
+        $holes = (4 - $cells % 4) % 4;
+        $order = array_keys($tiles);
+        usort($order, function ($x, $y) use ($tiles) {
+            $cx = gl_lp_angle_of($tiles[$x]) ? 1 : 0;
+            $cy = gl_lp_angle_of($tiles[$y]) ? 1 : 0;
+            return $cx === $cy ? $y - $x : $cx - $cy; // lifestyle first, then from the end
+        });
+        foreach ($order as $k) {
+            if ($holes <= 0) {
+                break;
+            }
+            if ($k > 0) {
+                $tile_size[$k] = 'wide';
+                $holes--;
+            }
+        } ?>
         <section id="lp-gallery" class="lp-section lp-gallery" aria-labelledby="lp-gallery-title">
-            <div class="lp-wrap">
-                <p class="lp-kicker" data-reveal>از هر زاویه</p>
-                <h2 id="lp-gallery-title" class="lp-h2" data-reveal>جزئیاتی که دیده می‌شود</h2>
+            <div class="lp-wrap lp-gallery__head">
+                <div>
+                    <p class="lp-kicker" data-reveal>نگاه نزدیک</p>
+                    <h2 id="lp-gallery-title" class="lp-h2" data-reveal>جزئیاتی که از نزدیک دلت را می‌برد</h2>
+                </div>
+                <p class="lp-gallery__note" data-reveal><?= gl_fa_num($tile_count); ?> عکس · برای دیدن جزئیات روی هر عکس بزن</p>
             </div>
-            <div class="lp-strip" data-strip tabindex="0" aria-label="گالری تصاویر">
+            <div class="lp-bento" data-strip tabindex="0" aria-label="گالری تصاویر">
                 <?php if ($d['video']) : ?>
-                    <figure class="lp-shot lp-shot--video">
+                    <figure class="lp-tile lp-tile--video lp-tile--big">
                         <video src="<?= esc_url($d['video']); ?>" muted loop playsinline preload="none" data-autoplay <?= $hero_id ? 'poster="' . esc_url(wp_get_attachment_image_url($hero_id, 'large')) . '"' : ''; ?>></video>
                     </figure>
                 <?php endif; ?>
-                <?php foreach ($images as $i => $img) : ?>
-                    <figure class="lp-shot" data-reveal>
-                        <button type="button" class="lp-shot__btn" data-zoom="<?= (int) $i; ?>" aria-label="بزرگ‌نمایی تصویر <?= gl_fa_num($i + 1); ?>">
-                            <?= wp_get_attachment_image($img, 'large', false, ['loading' => 'lazy', 'decoding' => 'async', 'sizes' => '(min-width: 1024px) 34vw, 80vw', 'alt' => esc_attr($d['name'] . ' — تصویر ' . gl_fa_num($i + 1))]); ?>
+                <?php foreach ($tiles as $i => $img) :
+                    $ang   = gl_lp_angle_of($img);
+                    $label = $ang ? ($angle_names[$ang[0]] ?? '') : '';
+                    $cut   = $ang && $ang[0] !== 'inside'; // studio cut-outs sit on a lit backdrop; lifestyle shots fill the tile ?>
+                    <figure class="lp-tile<?= $cut ? ' lp-tile--cut' : ''; ?><?= $tile_size[$i] ? ' lp-tile--' . $tile_size[$i] : ''; ?>" data-reveal style="--d:<?= (int) ($i % 6); ?>">
+                        <button type="button" class="lp-tile__btn" data-zoom="<?= (int) $i; ?>" aria-label="بزرگ‌نمایی تصویر <?= gl_fa_num($i + 1); ?>">
+                            <?= wp_get_attachment_image($img, 'large', false, ['loading' => 'lazy', 'decoding' => 'async', 'sizes' => '(min-width: 1024px) 50vw, 80vw', 'alt' => esc_attr($d['name'] . ($label ? ' — ' . $label : ' — تصویر ' . gl_fa_num($i + 1)))]); ?>
+                            <span class="lp-tile__zoom" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg></span>
                         </button>
+                        <?php if ($label) : ?><figcaption><?= esc_html($label); ?></figcaption><?php endif; ?>
                     </figure>
                 <?php endforeach; ?>
             </div>

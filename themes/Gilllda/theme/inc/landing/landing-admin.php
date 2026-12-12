@@ -103,6 +103,40 @@ function gl_lp_render_metabox($post) {
             </table>
         </details>
 
+        <details <?= $set['layout'] === '3d' ? 'open' : ''; ?>>
+            <summary>تجربه‌ی سه‌بعدی (اسکرول)</summary>
+            <div class="row">
+                <div><label>مدل صفحه</label>
+                    <select name="gl_lp[layout]">
+                        <option value="classic" <?php selected($set['layout'], 'classic'); ?>>کلاسیک</option>
+                        <option value="3d" <?php selected($set['layout'], '3d'); ?>>سه‌بعدی — کیف با اسکرول می‌چرخد</option>
+                    </select>
+                    <div class="hint">در حالت سه‌بعدی، کیف با اسکرول ۳۶۰ درجه می‌چرخد، مزیت‌ها کنارش ظاهر می‌شوند، داخلش دیده می‌شود و رنگ‌ها عوض می‌شوند. فریم‌ها از نام فایل عکس‌ها خوانده می‌شوند: <code dir="ltr">…-front</code>، <code dir="ltr">…-3_4</code>، <code dir="ltr">…-side</code>، <code dir="ltr">…-back</code>، <code dir="ltr">…-top</code>، <code dir="ltr">…-inside</code> (با پس‌زمینه‌ی شفاف).</div>
+                </div>
+                <div><label>مدل سه‌بعدی واقعی (GLB، اختیاری)</label>
+                    <div style="display:flex;gap:6px"><input type="url" name="gl_lp[model]" value="<?= esc_attr($set['model']); ?>" dir="ltr" placeholder="https://…/bag.glb" data-gl-model><button type="button" class="button" data-gl-model-pick>انتخاب</button></div>
+                    <div class="hint">اگر فایل <code>.glb</code> بدهید، به‌جای عکس‌ها مدل واقعی با WebGL می‌چرخد (عکس‌ها برای بخش داخل کیف و رنگ‌ها می‌مانند). حداکثر حجم پیشنهادی ۵ مگابایت.</div>
+                </div>
+            </div>
+            <div class="row">
+                <div><label>تیتر بخش «داخل کیف»</label><input type="text" name="gl_lp[inside_title]" value="<?= $f('inside_title'); ?>" placeholder="جای همه‌چیز هست"></div>
+                <div><label>متن بخش «داخل کیف»</label><textarea name="gl_lp[inside_text]" placeholder="خالی = مشخصات محصول"><?= esc_textarea($set['inside_text']); ?></textarea></div>
+            </div>
+            <?php
+            if ($set['layout'] === '3d' && function_exists('wc_get_product') && ($p = wc_get_product($post->ID))) {
+                $tt = gl_lp_turntable(gl_lp_data($p));
+                $labels = [0 => 'جلو', 45 => 'سه‌رخ', 90 => 'بغل', 180 => 'پشت', 'top' => 'بالا', 'inside' => 'داخل'];
+                echo '<div class="hint" style="margin-top:8px">فریم‌های پیدا شده: ';
+                foreach ($tt as $s) {
+                    echo '<b>' . esc_html($s['name'] ?: $s['key']) . '</b> (' . esc_html(implode('، ', array_map(function ($k) use ($labels) {
+                        return $labels[$k] ?? $k;
+                    }, array_keys($s['frames'])))) . ')' . ($s['turns'] ? '' : ' — فقط یک زاویه') . ' · ';
+                }
+                echo '</div>';
+            }
+            ?>
+        </details>
+
         <details>
             <summary>محتوا و ظاهر (اختیاری)</summary>
             <div class="row">
@@ -163,6 +197,15 @@ function gl_lp_render_metabox($post) {
                         var t = b.textContent; b.textContent = '✓ کپی شد'; setTimeout(function () { b.textContent = t; }, 1400);
                     });
                 });
+            });
+            var pick = document.querySelector('[data-gl-model-pick]'), frame;
+            pick && pick.addEventListener('click', function () {
+                if (!window.wp || !wp.media) return;
+                frame = frame || wp.media({ title: 'فایل مدل GLB', button: { text: 'استفاده' }, multiple: false });
+                frame.off('select').on('select', function () {
+                    document.querySelector('[data-gl-model]').value = frame.state().get('selection').first().get('url');
+                });
+                frame.open();
             });
         })();
     </script>
@@ -229,7 +272,14 @@ add_action('save_post_product', function ($post_id) {
                 $out[$k] = $v === 'dark' ? 'dark' : 'light';
                 break;
             case 'video':
+            case 'model':
                 $out[$k] = esc_url_raw($v);
+                break;
+            case 'layout':
+                $out[$k] = $v === '3d' ? '3d' : 'classic';
+                break;
+            case 'inside_text':
+                $out[$k] = sanitize_textarea_field($v);
                 break;
             case 'countdown':
                 $out[$k] = preg_match('/^\d{4}-\d{2}-\d{2}T?\s?\d{2}:\d{2}/', $v) ? str_replace('T', ' ', substr($v, 0, 16)) : '';

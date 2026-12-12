@@ -52,7 +52,171 @@ function gl_lp_defaults() {
         'coupon'      => '',
         'cta'         => '',
         'final_title' => '',
+        'layout'      => 'classic', // classic | 3d (scroll-driven 3D story)
+        'model'       => '',        // optional .glb URL → real WebGL model in the 3D story
+        'inside_title' => '',
+        'inside_text'  => '',
     ];
+}
+
+/* -------------------------------------------------------------------------
+ * 3D story: turntable sets built from the product's angle shots
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Reads the shot angle from an attachment file name, e.g. "nika-black-3_4.webp".
+ * Returns [angle, set-prefix] or null. Angles: 0 front, 45 three-quarter, 90 side, 180 back, plus 'top' / 'inside'.
+ */
+function gl_lp_angle_of($attachment_id) {
+    $file = get_attached_file($attachment_id);
+    $name = strtolower(pathinfo($file ?: (string) wp_get_attachment_url($attachment_id), PATHINFO_FILENAME));
+    $name = preg_replace('/-(scaled|rotated|e\d{10,})$/', '', $name);
+    $map  = [
+        'inside' => '(?:inside|interior|dakhel)(?:[-_]\d+)?',
+        '45'     => '(?:3[-_]?4|three[-_]?quarter|angle)',
+        '0'      => 'front',
+        '180'    => 'back',
+        '90'     => '(?:side|profile)',
+        'top'    => 'top',
+    ];
+    foreach ($map as $angle => $re) {
+        if (preg_match('/(^|[-_])' . $re . '(?=$|[-_])/', $name)) {
+            $prefix = preg_replace('/(^|[-_])' . $re . '(?=$|[-_])/', '', $name, 1);
+            $prefix = trim(preg_replace(['/[-_]\d+$/', '/[-_]{2,}/'], ['', '-'], $prefix), '-_');
+            return [is_numeric($angle) ? (int) $angle : $angle, $prefix];
+        }
+    }
+    return null;
+}
+
+/**
+ * Groups the product images into colour sets of angle frames:
+ *   [ ['key','name','color','pick'=>['k','v']|null,'frames'=>[0=>id,45=>id,90=>id,180=>id,'top'=>id,'inside'=>id]], … ]
+ * The featured image's set comes first. Falls back to one set holding just the featured image.
+ */
+function gl_lp_turntable(array $d) {
+    $sets = [];
+    foreach ($d['image_ids'] as $img) {
+        $a = gl_lp_angle_of($img);
+        if (!$a || $a[1] === '') {
+            continue;
+        }
+        [$angle, $prefix] = $a;
+        if (!isset($sets[$prefix]['frames'][$angle])) {
+            $sets[$prefix]['frames'][$angle] = (int) $img;
+        }
+    }
+
+    // Colour per set: a variation whose image belongs to the set tells us its colour value.
+    $color_opt = null;
+    foreach ($d['options'] as $o) {
+        if (preg_match('/colou?r|rang|رنگ/u', $o['key'] . $o['label']) || array_filter(wp_list_pluck($o['values'], 'color'))) {
+            $color_opt = $o;
+            break;
+        }
+    }
+    foreach ($d['variations'] as $v) {
+        if (!$v['image'] || !$color_opt || empty($v['attrs'][$color_opt['key']])) {
+            continue;
+        }
+        $a = gl_lp_angle_of($v['image']);
+        $prefix = $a ? $a[1] : '';
+        if ($prefix === '' || !isset($sets[$prefix]) || isset($sets[$prefix]['pick'])) {
+            continue;
+        }
+        foreach ($color_opt['values'] as $val) {
+            if ($val['slug'] === $v['attrs'][$color_opt['key']]) {
+                $sets[$prefix]['pick']  = ['k' => $color_opt['key'], 'v' => $val['slug']];
+                $sets[$prefix]['name']  = $val['name'];
+                $sets[$prefix]['color'] = $val['color'];
+            }
+        }
+    }
+
+    // No own variation image: the colour slug is usually in the file name ("nika-black-front" ↔ "black").
+    if ($color_opt) {
+        foreach ($sets as $prefix => &$s) {
+            if (isset($s['pick'])) {
+                continue;
+            }
+            $tokens = preg_split('/[-_]+/', $prefix);
+            foreach ($color_opt['values'] as $val) {
+                $slug = strtolower(urldecode($val['slug']));
+                if ($slug !== '' && (in_array($slug, $tokens, true) || in_array(sanitize_title($val['name']), $tokens, true))) {
+                    $s['pick']  = ['k' => $color_opt['key'], 'v' => $val['slug']];
+                    $s['name']  = $val['name'];
+                    $s['color'] = $val['color'];
+                    break;
+                }
+            }
+        }
+        unset($s);
+        // One set and one colour left over (e.g. files say "cream", the attribute says "camel"): pair them.
+        $used = [];
+        $left = [];
+        foreach ($sets as $prefix => $s) {
+            if (isset($s['pick'])) {
+                $used[] = $s['pick']['v'];
+            } elseif (isset($s['frames'][0]) || isset($s['frames'][45])) {
+                $left[] = $prefix;
+            }
+        }
+        $free = array_values(array_filter($color_opt['values'], function ($val) use ($used) {
+            return !in_array($val['slug'], $used, true);
+        }));
+        if (count($left) === 1 && count($free) === 1) {
+            $sets[$left[0]]['pick']  = ['k' => $color_opt['key'], 'v' => $free[0]['slug']];
+            $sets[$left[0]]['name']  = $free[0]['name'];
+            $sets[$left[0]]['color'] = $free[0]['color'];
+        }
+    }
+
+    // Keep sets that can turn (front + at least one more angle), featured image's set first.
+    $main  = $d['image_ids'] ? gl_lp_angle_of($d['image_ids'][0]) : null;
+    $out   = [];
+    foreach ($sets as $prefix => $s) {
+        $angles = array_filter(array_keys($s['frames']), 'is_int');
+        if (!isset($s['frames'][0]) && !isset($s['frames'][45])) {
+            continue;
+        }
+        $row = [
+            'key'    => $prefix,
+            'name'   => $s['name'] ?? '',
+            'color'  => $s['color'] ?? '',
+            'pick'   => $s['pick'] ?? null,
+            'frames' => $s['frames'],
+            'turns'  => count($angles) > 1,
+        ];
+        if ($main && $main[1] === $prefix) {
+            array_unshift($out, $row);
+        } else {
+            $out[] = $row;
+        }
+    }
+    // A set that cannot turn is only useful as a colour if the main one can.
+    if ($out && !$out[0]['turns']) {
+        $out = [$out[0]];
+    }
+    if (!$out && $d['image_ids']) {
+        $out[] = ['key' => 'main', 'name' => '', 'color' => '', 'pick' => null, 'frames' => [0 => (int) $d['image_ids'][0]], 'turns' => false];
+    }
+    // top / inside shots of the main set may live under a different prefix (e.g. "nika-brown-inside-1"): borrow any.
+    foreach (['top', 'inside'] as $special) {
+        if ($out && !isset($out[0]['frames'][$special])) {
+            foreach ($sets as $s) {
+                if (isset($s['frames'][$special])) {
+                    $out[0]['frames'][$special] = $s['frames'][$special];
+                    break;
+                }
+            }
+        }
+    }
+    return array_slice($out, 0, 6);
+}
+
+/** True when the landing should render the 3D scroll story. */
+function gl_lp_is_3d($product_id) {
+    return gl_lp_settings($product_id)['layout'] === '3d';
 }
 
 function gl_lp_settings($product_id) {
@@ -131,7 +295,32 @@ add_action('wp_enqueue_scripts', function () {
     $dir = get_template_directory_uri();
     wp_enqueue_style('gl-landing', $dir . '/css/landing.css', [], bluebox_asset_ver('css/landing.css'));
     wp_enqueue_script('gl-landing', $dir . '/js/landing.js', [], bluebox_asset_ver('js/landing.js'), ['in_footer' => true, 'strategy' => 'defer']);
+    if (gl_lp_is_3d(get_queried_object_id())) {
+        wp_enqueue_style('gl-landing-3d', $dir . '/css/landing-3d.css', ['gl-landing'], bluebox_asset_ver('css/landing-3d.css'));
+        wp_enqueue_script('gl-landing-3d', $dir . '/js/landing-3d.js', [], bluebox_asset_ver('js/landing-3d.js'), ['in_footer' => true, 'strategy' => 'defer']);
+    }
 }, 200);
+
+/** Allow .glb models in the media library for people who can edit products. */
+add_filter('upload_mimes', function ($mimes) {
+    if (current_user_can('edit_products')) {
+        $mimes['glb'] = 'model/gltf-binary';
+    }
+    return $mimes;
+});
+add_filter('wp_check_filetype_and_ext', function ($data, $file, $filename) {
+    if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) === 'glb' && current_user_can('edit_products')) {
+        $fh    = @fopen($file, 'rb');
+        $magic = $fh ? fread($fh, 4) : '';
+        if ($fh) {
+            fclose($fh);
+        }
+        if ($magic === 'glTF') {
+            return ['ext' => 'glb', 'type' => 'model/gltf-binary', 'proper_filename' => false];
+        }
+    }
+    return $data;
+}, 10, 3);
 
 /* -------------------------------------------------------------------------
  * Data for the template
