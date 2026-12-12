@@ -176,6 +176,20 @@ function gl_ch_mirror_jobs() {
 				$jobs[] = array( (int) $log[ $tg['id'] ]['t'], 'post', (int) $pid, $b['id'] );
 			}
 		}
+		// Store channel: every published product, even one Telegram has not logged yet.
+		if ( in_array( 'product', (array) $b['types'], true ) ) {
+			$have = array();
+			foreach ( $jobs as $j ) {
+				if ( $j[3] === $b['id'] ) {
+					$have[ $j[2] ] = 1;
+				}
+			}
+			foreach ( get_posts( array( 'post_type' => 'product', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 'orderby' => 'date', 'order' => 'ASC' ) ) as $pid ) {
+				if ( ! isset( $have[ $pid ] ) && ! gl_ch_blocked_reason( $pid ) ) {
+					$jobs[] = array( (int) get_post_time( 'U', true, $pid ), 'post', (int) $pid, $b['id'] );
+				}
+			}
+		}
 		foreach ( gl_ch_bale_manual() as $i => $m ) {
 			if ( strtolower( $m['tg'] ?? '' ) === strtolower( $tg['chat'] ) ) {
 				$jobs[] = array( (int) strtotime( $m['date'] ), 'manual', (int) $i, $b['id'] );
