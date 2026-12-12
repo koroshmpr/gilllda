@@ -99,7 +99,7 @@ $activeClass = 'max-lg:!bg-primary/15 border max-lg:!border-primary/20 max-lg:ro
                 if ($woo_active) : ?>
                     <button type="button" aria-label="دسته‌بندی محصولات" aria-haspopup="dialog" @click="categoryOpen = true"
                             class="<?= $baseClass; ?> max-lg:hidden text-xs group">
-                        <?php get_template_part('template-parts/svg/tag', null, ['size' => $svgSize, 'class' => $baseSvgClass]); ?>
+                        <?php get_template_part('template-parts/svg/category', null, ['size' => $svgSize, 'class' => $baseSvgClass]); ?>
                         <span class="max-lg:hidden">دسته بندی‌ها</span>
                     </button>
                     <a href="<?= home_url('/shop'); ?>" aria-label="go to shop page"
@@ -133,7 +133,7 @@ if (wp_is_mobile()):
                 <button type="button" class="<?= $mobileBaseClass; ?>"
                         :class="categoryOpen ? 'max-lg:!bg-primary/10 max-lg:!text-primary is-active shadow-inner' : ''"
                         @click="categoryOpen = true" aria-haspopup="dialog" aria-label="دسته‌بندی محصولات">
-                    <?php get_template_part('template-parts/svg/tag', null, ['size' => 18, 'class' => '']); ?>
+                    <?php get_template_part('template-parts/svg/category', null, ['size' => 18, 'class' => '']); ?>
                 </button>
             <?php endif; ?>
         </div>

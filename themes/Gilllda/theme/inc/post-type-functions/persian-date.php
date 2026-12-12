@@ -43,24 +43,28 @@ function shamsi_date($format, $timestamp = null) {
 		$timestamp = time();
 	}
 
-	$g_date = date("Y-m-d", $timestamp);
-	list($gy, $gm, $gd) = explode('-', $g_date);
-	list($jy, $jm, $jd) = gregorian_to_jalali($gy, $gm, $gd);
+	// Calendar day in the site's timezone (date() would use UTC and be a day off around midnight).
+	$dt = (new DateTimeImmutable('@' . (int) $timestamp))->setTimezone(function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('Asia/Tehran'));
+	list($jy, $jm, $jd) = gregorian_to_jalali((int) $dt->format('Y'), (int) $dt->format('n'), (int) $dt->format('j'));
 
-	// Array of Persian month names
 	$persian_months = [
 		'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
 		'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
 	];
 
-	// Replace year, month, and day in the format string
-	$formatted_date = str_replace('Y', $jy, $format);
-	$formatted_date = str_replace('m', str_pad($jm, 2, '0', STR_PAD_LEFT), $formatted_date);
-	$formatted_date = str_replace('d', str_pad($jd, 2, '0', STR_PAD_LEFT), $formatted_date);
-
-	// Replace 'F' with the Persian month name if specified in the format
-	if (str_contains($format, 'F')) {
-		$formatted_date = str_replace('F', $persian_months[$jm - 1], $formatted_date);
+	// One pass over the format, like date(): Y y m n d j F are replaced, everything else is kept.
+	$map = [
+		'Y' => (string) $jy,
+		'y' => substr((string) $jy, -2),
+		'm' => str_pad($jm, 2, '0', STR_PAD_LEFT),
+		'n' => (string) (int) $jm,
+		'd' => str_pad($jd, 2, '0', STR_PAD_LEFT),
+		'j' => (string) (int) $jd,
+		'F' => $persian_months[$jm - 1],
+	];
+	$formatted_date = '';
+	foreach (preg_split('//u', (string) $format, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
+		$formatted_date .= $map[$ch] ?? $ch;
 	}
 
 	return $formatted_date;

@@ -80,7 +80,7 @@ while (have_posts()) :
      class="relative pb-24 lg:pb-0">
 
     <!-- reading progress -->
-    <div class="pointer-events-none fixed inset-x-0 top-0 z-[60] h-1 <?= is_admin_bar_showing() ? 'lg:top-8' : ''; ?>" aria-hidden="true">
+    <div class="pointer-events-none fixed inset-x-0 top-0 z-[60] h-1 lg:hidden" aria-hidden="true">
         <div class="h-full origin-right bg-gradient-to-l from-secondary to-primary transition-transform duration-150" :style="'transform:scaleX(' + pct / 100 + ')'" style="transform:scaleX(0)"></div>
     </div>
 
@@ -89,7 +89,7 @@ while (have_posts()) :
         <div class="pointer-events-none absolute -top-40 start-1/3 size-[32rem] rounded-full bg-secondary/10 blur-3xl" aria-hidden="true"></div>
         <div class="pointer-events-none absolute -bottom-40 -start-20 size-[26rem] rounded-full bg-primary/10 blur-3xl" aria-hidden="true"></div>
 
-        <div class="container relative px-4 pt-6 lg:px-0 lg:pt-10">
+        <div class="container relative px-4 pb-8 pt-6 lg:px-0 lg:pb-14 lg:pt-10">
             <nav aria-label="مسیر صفحه" class="mb-6">
                 <ol class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
                     <li><a class="hover:text-secondary" href="<?= esc_url(home_url('/')); ?>">خانه</a></li>
@@ -129,7 +129,7 @@ while (have_posts()) :
                             <?= get_avatar($author_id, 40, '', esc_attr(get_the_author()), ['class' => 'size-10 rounded-full object-cover ring-2 ring-white shadow']); ?>
                             <span class="flex flex-col leading-tight">
                                 <span class="font-bold text-gray-900"><?php the_author(); ?></span>
-                                <time class="text-xs" datetime="<?= esc_attr(get_the_date('c')); ?>"><?= esc_html(function_exists('shamsi_date') ? shamsi_date('j F Y', $published) : get_the_date()); ?></time>
+                                <time class="text-xs" datetime="<?= esc_attr(get_the_date('c')); ?>"><?= esc_html(function_exists('shamsi_date') ? gl_fa_num(shamsi_date('j F Y', $published)) : get_the_date()); ?></time>
                             </span>
                         </a>
                         <span class="inline-flex items-center gap-1.5">
@@ -143,9 +143,10 @@ while (have_posts()) :
                             </span>
                         <?php endif; ?>
                         <?php if ($modified - $published > DAY_IN_SECONDS && function_exists('shamsi_date')) : ?>
-                            <span class="inline-flex items-center gap-1.5 text-emerald-700">
+                            <span class="inline-flex items-center gap-1.5 text-emerald-700" title="به‌روزرسانی">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-                                به‌روزرسانی: <time datetime="<?= esc_attr(get_the_modified_date('c')); ?>"><?= esc_html(shamsi_date('j F Y', $modified)); ?></time>
+                                <span class="sr-only">به‌روزرسانی:</span>
+                                <time datetime="<?= esc_attr(get_the_modified_date('c')); ?>"><?= esc_html(gl_fa_num(shamsi_date('j F Y', $modified))); ?></time>
                             </span>
                         <?php endif; ?>
                     </div>
@@ -291,18 +292,15 @@ while (have_posts()) :
                     <?php endif; ?>
 
                     <?php if ($products) : ?>
-                        <div class="rounded-3xl border border-gray-200 bg-white p-4">
-                            <p class="mb-3 text-sm font-black text-gray-900">محصولات این مقاله</p>
-                            <div class="grid gap-2">
-                                <?php foreach (array_slice($products, 0, 3) as $prod) : ?>
-                                    <a href="<?= esc_url($prod->get_permalink()); ?>" class="group flex items-center gap-3 rounded-2xl p-2 transition hover:bg-gray-50">
-                                        <span class="block size-14 shrink-0 overflow-hidden rounded-xl bg-gray-50"><?= $prod->get_image('thumbnail', ['class' => 'size-full object-cover', 'loading' => 'lazy', 'alt' => esc_attr($prod->get_name())]); ?></span>
-                                        <span class="min-w-0">
-                                            <span class="block truncate text-sm font-bold text-gray-800 group-hover:text-secondary"><?= esc_html($prod->get_name()); ?></span>
-                                            <span class="block text-xs text-gray-500 [&_del]:hidden [&_ins]:no-underline"><?= wp_kses_post($prod->get_price_html()); ?></span>
-                                        </span>
-                                    </a>
-                                <?php endforeach; ?>
+                        <div class="shrink-0 rounded-3xl border border-gray-200 bg-white p-4">
+                            <p class="mb-3 flex items-center gap-2 text-sm font-black text-gray-900">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-secondary" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+                                محصولات این مقاله
+                            </p>
+                            <div class="grid gap-2.5">
+                                <?php foreach (array_slice($products, 0, 3) as $prod) :
+                                    get_template_part('template-parts/blog/single/side-product', null, ['product' => $prod]);
+                                endforeach; ?>
                             </div>
                         </div>
                     <?php endif; ?>

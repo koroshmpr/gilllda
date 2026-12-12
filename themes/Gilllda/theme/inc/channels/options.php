@@ -417,5 +417,28 @@ function gl_public_channels( $kind = '' ) {
 		}
 	}
 
-	return array_values( $out );
+	// Bale channels exist even before they are added to «انتشار در کانال‌ها» (no bot token needed to link them).
+	// A row saved in the settings for the same handle wins (deduplicated by URL above).
+	$known = apply_filters(
+		'gl_public_channels_known',
+		array(
+			array( 'net' => 'bale', 'url' => 'https://ble.ir/gillldactionary', 'name' => 'کانال بله مجله گیلدا', 'kind' => 'blog' ),
+			array( 'net' => 'bale', 'url' => 'https://ble.ir/gilllda', 'name' => 'کانال بله فروشگاه گیلدا', 'kind' => 'shop' ),
+		)
+	);
+	foreach ( (array) $known as $k ) {
+		if ( '' === $kind || $k['kind'] === $kind ) {
+			$add( $k['net'], $k['url'], $k['name'], $k['kind'] );
+		}
+	}
+
+	// Articles first, then store; Telegram before Bale inside each group.
+	$out = array_values( $out );
+	usort(
+		$out,
+		static function ( $a, $b ) {
+			return array( 'shop' === $a['kind'], 'bale' === $a['net'] ) <=> array( 'shop' === $b['kind'], 'bale' === $b['net'] );
+		}
+	);
+	return $out;
 }
