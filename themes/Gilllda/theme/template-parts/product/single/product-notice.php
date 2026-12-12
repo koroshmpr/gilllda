@@ -24,7 +24,7 @@ function flatten_notice( $notice ) {
 <div x-data="{ close: false }"
 	 x-show="!close"
 	 x-transition
-	 class="fixed max-lg:top-12 lg:bottom-8 max-lg:inset-x-0 lg:end-8 w-full lg:w-96 max-w-xs z-50">
+	 class="fixed max-lg:top-12 lg:bottom-8 max-lg:inset-x-0 lg:end-8 w-full lg:w-96 lg:max-w-xs z-50">
 
 	<div class="bg-gray-50 border border-gray-300 flex flex-col gap-2 rounded-md shadow-lg pt-5 p-2 relative">
 

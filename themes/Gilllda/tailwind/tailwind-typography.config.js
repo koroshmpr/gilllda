@@ -22,11 +22,12 @@ module.exports = {
 		'../theme/woocommerce/*.php'
 	],
 	theme: {
-		maxWidth: {
-			'content': '60rem', // Matches "contentSize" from theme.json
-			'wide': '60rem', // Matches "wideSize" from theme.json
-		},
 		extend: {
+			// In `extend` (not `theme.maxWidth`): replacing the scale removed max-w-sm/md/lg/2xl… site-wide.
+			maxWidth: {
+				'content': '60rem', // Matches "contentSize" from theme.json
+				'wide': '60rem', // Matches "wideSize" from theme.json
+			},
 			color: {
 				icon: "#f7e0c7",
 				title: "#a56433",
