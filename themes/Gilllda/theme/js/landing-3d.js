@@ -110,7 +110,7 @@
 	function fitPhone() {
 		fit = {};
 		if (wide || !rig) return;
-		var rw = rig.offsetWidth || 1, headTop = 96 + (parseFloat(getComputedStyle(document.body).getPropertyValue('--lp-ab')) || 0);
+		var rw = rig.offsetWidth || 1, headTop = (parseFloat(getComputedStyle(root).getPropertyValue('--lp3-top')) || 96) + (parseFloat(getComputedStyle(document.body).getPropertyValue('--lp-ab')) || 0);
 		var box = function (el) { if (!el) return null; var r = el.getBoundingClientRect(), o = root.querySelector('.lp3__sticky').getBoundingClientRect(); return { t: r.top - o.top, b: r.bottom - o.top }; };
 		var band = function (top, bottom, maxS) {
 			var h = Math.max(120, bottom - top - 16);
@@ -169,7 +169,8 @@
 				st.angle = -18 * smooth(0.4, 1, t);
 				break;
 			case 'turn':
-				var u = ease(smooth(0.04, 0.96, t));
+				// near-linear: the bag turns evenly with the scroll (an ease here crammed the turn into the middle)
+				var u = clamp((t - 0.04) / 0.92, 0, 1); u = u * 0.85 + smooth(0, 1, u) * 0.15;
 				// no back shot: show both sides (0 → 90 → 0 → -90 → 0) instead of a full turn
 				st.angle = hasBack ? -18 + 378 * u : -18 * (1 - u) + 90 * Math.sin(u * Math.PI * 2);
 				break;

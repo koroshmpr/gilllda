@@ -187,6 +187,7 @@ html.lp-is3d{
 .lp-is3d .lp-kicker{color:var(--lp-hi)}
 .lp-is3d .lp-h2{background:linear-gradient(180deg,#fff 35%,rgba(255,255,255,.66));-webkit-background-clip:text;background-clip:text;color:transparent}
 .lp-is3d .lp-link{color:var(--lp-hi)}
+.lp-is3d .lp-off{background:var(--lp-accent);color:#fff;box-shadow:0 6px 18px -6px var(--lp-glow)}
 .lp-is3d .lp-round{background:rgba(255,255,255,.06)}
 
 /* header */
