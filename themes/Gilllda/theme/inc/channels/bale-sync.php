@@ -1,21 +1,25 @@
 <?php
 /**
- * Channels — Bale mirrors of the Telegram channels, and a one-time catch-up.
+ * Channels — Bale mirrors of the Telegram channels.
  *
- * 1. Each Telegram channel listed in gl_ch_bale_pairs() gets a Bale row with the same content types
- *    (added once; edit or switch it off on the settings page as usual).
- * 2. Catch-up: everything the module already posted to a Telegram channel (log or old-module meta) and the
- *    extra items in gl_ch_bale_extra() are sent to its Bale twin, oldest first, 4 minutes apart, inside the
- *    posting window. It waits until a Bale bot token is saved. Each item goes only to the Bale channel
- *    (gl_ch_dispatch with $only), so Telegram never gets a duplicate.
- * 3. From then on both rows are active, so every new item (and every drip item) goes to both networks.
+ * 1. Each Telegram channel in gl_ch_bale_pairs() gets a Bale row with the same content types (once, no duplicates).
+ *    From then on every new item and every drip item goes to both networks.
+ * 2. One-time «mirror» (option gl_ch_bale_mirror_v1), started automatically as soon as a Bale bot token exists:
+ *    a) wipe: every message the bot can reach in the Bale channels is deleted (logged message ids, then every id
+ *       below a fresh probe message, newest first, 30 per minute);
+ *    b) send: the clean set of what Telegram shows, in Telegram order, one item every 2 minutes inside the
+ *       posting window — module posts (log) via the normal composer, plus the hand-made store posts in
+ *       mirror/manual.json (caption + product photos from the media library).
+ *    Telegram is never touched. Admins see the progress as a notice.
  *
  * @package bluebox
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/** Telegram chat → Bale chat. */
+const GL_CH_MIRROR_OPT = 'gl_ch_bale_mirror_v1';
+
+/** Telegram chat → [Bale chat, name]. */
 function gl_ch_bale_pairs() {
 	return (array) apply_filters(
 		'gl_ch_bale_pairs',
@@ -26,16 +30,8 @@ function gl_ch_bale_pairs() {
 	);
 }
 
-/** Items posted by hand in a Telegram channel (not in the module log) that Bale should get too: Telegram chat → product slugs. */
-function gl_ch_bale_extra() {
-	return (array) apply_filters( 'gl_ch_bale_extra', array( '@gillldastore' => array( 'lili-backpack', 'parastoo' ) ) );
-}
-
 /** Step 1: add the Bale rows (once). */
 function gl_ch_bale_add_rows() {
-	if ( get_option( 'gl_ch_bale_rows_v1' ) ) {
-		return;
-	}
 	$s     = gl_ch_settings( true );
 	$have  = array();
 	foreach ( $s['channels'] as $c ) {
@@ -53,7 +49,7 @@ function gl_ch_bale_add_rows() {
 		}
 		$row = gl_ch_sanitize_channel( array( 'id' => 'bl' . substr( $c['id'], 0, 10 ), 'net' => 'bale', 'chat' => $chat, 'name' => $name, 'types' => $c['types'], 'on' => 1 ) );
 		if ( $row ) {
-			$s['channels'][] = $row;
+			$s['channels'][]                       = $row;
 			$have[ 'bale' . strtolower( $chat ) ] = true;
 			$added++;
 		}
@@ -64,7 +60,7 @@ function gl_ch_bale_add_rows() {
 	update_option( 'gl_ch_bale_rows_v1', array( 't' => time(), 'added' => $added ), false );
 }
 
-/** The Bale twin row of a Telegram row, or null. */
+/** The Bale twin row of a Telegram row (active), or null. */
 function gl_ch_bale_twin( $tg ) {
 	$pair = gl_ch_bale_pairs()[ strtolower( $tg['chat'] ) ] ?? null;
 	if ( ! $pair ) {
@@ -78,86 +74,277 @@ function gl_ch_bale_twin( $tg ) {
 	return null;
 }
 
-/** Step 2: schedule the catch-up (once, as soon as a Bale bot token exists). */
-function gl_ch_bale_schedule_catchup() {
-	$state = get_option( 'gl_ch_bale_sync_v1', array() );
-	if ( ! empty( $state['scheduled'] ) || ! gl_ch_bot_ready( 'bale' ) ) {
-		return;
-	}
-	$jobs = array(); // [post_id, bale channel id, sort key]
+/** Telegram rows that have an active Bale twin: list of [telegram row, bale row]. */
+function gl_ch_bale_couples() {
+	$out = array();
 	foreach ( gl_ch_settings( true )['channels'] as $tg ) {
-		if ( 'telegram' !== $tg['net'] ) {
-			continue;
+		if ( 'telegram' === $tg['net'] && ( $b = gl_ch_bale_twin( $tg ) ) ) { // phpcs:ignore
+			$out[] = array( $tg, $b );
 		}
-		$bale = gl_ch_bale_twin( $tg );
-		if ( ! $bale ) {
-			continue;
-		}
-		$types = array_values( array_intersect( (array) $tg['types'], array( 'post', 'product', 'gl_showcase' ) ) );
-		$ids   = $types ? get_posts(
-			array(
-				'post_type'        => $types,
-				'post_status'      => 'publish',
-				'posts_per_page'   => 500,
-				'fields'           => 'ids',
-				'no_found_rows'    => true,
-				'suppress_filters' => true,
-			)
-		) : array();
-		$extra = array();
-		foreach ( (array) ( gl_ch_bale_extra()[ strtolower( $tg['chat'] ) ] ?? array() ) as $slug ) {
-			$p = get_page_by_path( $slug, OBJECT, array( 'product', 'post' ) );
-			if ( $p && 'publish' === $p->post_status ) {
-				$extra[ $p->ID ] = true;
+	}
+	return $out;
+}
+
+/** Hand-made Telegram posts to copy (mirror/manual.json). */
+function gl_ch_bale_manual() {
+	$f    = __DIR__ . '/mirror/manual.json';
+	$list = is_readable( $f ) ? json_decode( (string) file_get_contents( $f ), true ) : array(); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	return is_array( $list ) ? $list : array();
+}
+
+/* -------------------------------------------------------------------------
+ * State
+ * ---------------------------------------------------------------------- */
+
+function gl_ch_mirror_state() {
+	$s = get_option( GL_CH_MIRROR_OPT, array() );
+	return is_array( $s ) ? $s : array();
+}
+
+function gl_ch_mirror_save( $s ) {
+	update_option( GL_CH_MIRROR_OPT, $s, false );
+}
+
+function gl_ch_mirror_next_tick( $delay = 60 ) {
+	if ( ! wp_next_scheduled( 'gl_ch_mirror_tick' ) ) {
+		wp_schedule_single_event( time() + $delay, 'gl_ch_mirror_tick' );
+	}
+}
+
+/** Start: stop the older catch-up, plan the wipe. */
+function gl_ch_mirror_start() {
+	foreach ( (array) _get_cron_array() as $ts => $hooks ) {
+		foreach ( array( 'gl_ch_bale_one' ) as $hook ) {
+			if ( isset( $hooks[ $hook ] ) ) {
+				foreach ( $hooks[ $hook ] as $ev ) {
+					wp_unschedule_event( $ts, $hook, $ev['args'] );
+				}
 			}
 		}
-		foreach ( array_unique( array_merge( $ids, array_keys( $extra ) ) ) as $id ) {
-			$log = get_post_meta( $id, '_gl_ch_log', true );
-			$log = is_array( $log ) ? $log : array();
-			if ( ! empty( $log[ $bale['id'] ]['ok'] ) || gl_ch_blocked_reason( $id ) ) {
-				continue; // already in Bale, or cannot be sent
+	}
+	$wipe = array();
+	foreach ( gl_ch_bale_couples() as list( $tg, $b ) ) {
+		$wipe[ $b['id'] ] = array( 'chat' => $b['chat'], 'mids' => gl_ch_mirror_logged_mids( $b['id'] ), 'next' => null, 'done' => 0 );
+	}
+	gl_ch_mirror_save(
+		array(
+			'phase'   => 'wipe',
+			'started' => time(),
+			'wipe'    => $wipe,
+			'jobs'    => array(),
+			'sent'    => 0,
+			'failed'  => array(),
+		)
+	);
+	gl_ch_mirror_next_tick( 30 );
+}
+
+/** Message ids the module logged for a channel (any post type). */
+function gl_ch_mirror_logged_mids( $channel_id ) {
+	global $wpdb;
+	$mids = array();
+	$rows = $wpdb->get_col( "SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_gl_ch_log'" ); // phpcs:ignore WordPress.DB
+	foreach ( $rows as $raw ) {
+		$log = maybe_unserialize( $raw );
+		if ( is_array( $log ) && ! empty( $log[ $channel_id ]['mid'] ) ) {
+			$mids[] = (int) $log[ $channel_id ]['mid'];
+		}
+	}
+	return array_values( array_unique( $mids ) );
+}
+
+/** Remove a channel's entries from every item log (so the item counts as «not sent» there). */
+function gl_ch_mirror_forget( $channel_id ) {
+	global $wpdb;
+	$ids = $wpdb->get_col( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_gl_ch_log'" ); // phpcs:ignore WordPress.DB
+	foreach ( $ids as $pid ) {
+		$log = get_post_meta( $pid, '_gl_ch_log', true );
+		if ( is_array( $log ) && isset( $log[ $channel_id ] ) ) {
+			unset( $log[ $channel_id ] );
+			$log ? update_post_meta( $pid, '_gl_ch_log', $log ) : delete_post_meta( $pid, '_gl_ch_log' );
+		}
+	}
+}
+
+/** The ordered job list: [date, kind, ref, bale channel id]. */
+function gl_ch_mirror_jobs() {
+	$jobs = array();
+	foreach ( gl_ch_bale_couples() as list( $tg, $b ) ) {
+		global $wpdb;
+		$ids = $wpdb->get_col( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_gl_ch_log'" ); // phpcs:ignore WordPress.DB
+		foreach ( $ids as $pid ) {
+			$log = get_post_meta( $pid, '_gl_ch_log', true );
+			if ( is_array( $log ) && ! empty( $log[ $tg['id'] ]['ok'] ) && ! gl_ch_blocked_reason( $pid ) && in_array( get_post_type( $pid ), (array) $b['types'], true ) ) {
+				$jobs[] = array( (int) $log[ $tg['id'] ]['t'], 'post', (int) $pid, $b['id'] );
 			}
-			$in_tg = ! empty( $log[ $tg['id'] ]['ok'] ) || gl_ch_legacy_sent( $id, $tg ) || isset( $extra[ $id ] );
-			if ( ! $in_tg ) {
-				continue; // not in Telegram yet: the drip / new-item flow sends it to both later
+		}
+		foreach ( gl_ch_bale_manual() as $i => $m ) {
+			if ( strtolower( $m['tg'] ?? '' ) === strtolower( $tg['chat'] ) ) {
+				$jobs[] = array( (int) strtotime( $m['date'] ), 'manual', (int) $i, $b['id'] );
 			}
-			$t      = ! empty( $log[ $tg['id'] ]['t'] ) ? (int) $log[ $tg['id'] ]['t'] : (int) get_post_time( 'U', true, $id );
-			$jobs[] = array( (int) $id, $bale['id'], $t );
 		}
 	}
 	usort(
 		$jobs,
-		static function ( $a, $b ) {
-			return $a[2] - $b[2];
+		static function ( $a, $c ) {
+			return $a[0] - $c[0];
 		}
 	);
-	$at = time() + 120;
-	foreach ( $jobs as $j ) {
-		$at = gl_ch_window_slot( $at );
-		if ( ! wp_next_scheduled( 'gl_ch_bale_one', array( $j[0], $j[1] ) ) ) {
-			wp_schedule_single_event( $at, 'gl_ch_bale_one', array( $j[0], $j[1] ) );
-		}
-		$at += 4 * MINUTE_IN_SECONDS;
-	}
-	update_option( 'gl_ch_bale_sync_v1', array( 'scheduled' => time(), 'n' => count( $jobs ), 'until' => $at ), false );
+	return $jobs;
 }
 
-/** One catch-up item → its Bale channel only; up to 3 tries, 20 minutes apart. */
+/** Send one hand-made post (product photos + caption) to a Bale chat. */
+function gl_ch_mirror_send_manual( $m, $chat ) {
+	$p = get_page_by_path( $m['product'], OBJECT, 'product' );
+	if ( ! $p ) {
+		return array( false, 'محصول ' . $m['product'] . ' پیدا نشد' );
+	}
+	$prod  = wc_get_product( $p->ID );
+	$atts  = array_values( array_filter( array_merge( array( (int) $prod->get_image_id() ), array_map( 'intval', $prod->get_gallery_image_ids() ) ) ) );
+	$atts  = array_slice( $atts, (int) $m['from'], (int) $m['count'] );
+	$files = array();
+	$temps = array();
+	foreach ( $atts as $att ) {
+		$f = gl_ch_photo_file( $att );
+		if ( $f ) {
+			$files[] = $f['path'];
+			if ( $f['temp'] ) {
+				$temps[] = $f['path'];
+			}
+		}
+	}
+	if ( ! $files ) {
+		return array( false, 'عکسی پیدا نشد' );
+	}
+	$caption = (string) $m['caption'];
+	if ( count( $files ) > 1 ) {
+		$media  = array();
+		$upload = array();
+		foreach ( $files as $i => $path ) {
+			$item = array( 'type' => 'photo', 'media' => 'attach://photo' . $i );
+			if ( 0 === $i && '' !== $caption ) {
+				$item['caption']    = $caption;
+				$item['parse_mode'] = 'HTML';
+			}
+			$media[]                = $item;
+			$upload[ 'photo' . $i ] = $path;
+		}
+		$r = gl_ch_multipart( 'bale', 'sendMediaGroup', array( 'chat_id' => $chat, 'media' => $media ), $upload );
+		if ( ! $r[0] ) { // album refused: photos one by one
+			foreach ( $files as $i => $path ) {
+				$r = gl_ch_multipart( 'bale', 'sendPhoto', array( 'chat_id' => $chat, 'caption' => 0 === $i ? $caption : '', 'parse_mode' => 0 === $i && '' !== $caption ? 'HTML' : '' ), array( 'photo' => $path ) );
+			}
+		}
+	} else {
+		$r = gl_ch_multipart( 'bale', 'sendPhoto', array( 'chat_id' => $chat, 'caption' => $caption, 'parse_mode' => '' !== $caption ? 'HTML' : '' ), array( 'photo' => $files[0] ) );
+		if ( ! $r[0] && preg_match( '/parse|entit|caption/i', $r[1] ) ) {
+			$r = gl_ch_multipart( 'bale', 'sendPhoto', array( 'chat_id' => $chat, 'caption' => mb_substr( wp_strip_all_tags( $caption ), 0, 1000 ) ), array( 'photo' => $files[0] ) );
+		}
+	}
+	foreach ( $temps as $t ) {
+		wp_delete_file( $t );
+	}
+	return array( (bool) $r[0], $r[1] );
+}
+
+/* -------------------------------------------------------------------------
+ * Worker (one step per minute)
+ * ---------------------------------------------------------------------- */
+
 add_action(
-	'gl_ch_bale_one',
-	static function ( $post_id, $channel_id ) {
-		if ( get_transient( 'gl_ch_lock_' . (int) $post_id ) ) {
-			wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, 'gl_ch_bale_one', array( $post_id, $channel_id ) );
+	'gl_ch_mirror_tick',
+	static function () {
+		$s = gl_ch_mirror_state();
+		if ( empty( $s['phase'] ) || 'done' === $s['phase'] || ! gl_ch_bot_ready( 'bale' ) ) {
 			return;
 		}
-		$log = gl_ch_dispatch( (int) $post_id, $channel_id );
-		$l   = $log[ $channel_id ] ?? null;
-		if ( $l && empty( $l['ok'] ) && (int) $l['n'] < 3 ) {
-			wp_schedule_single_event( gl_ch_window_slot( time() + 20 * MINUTE_IN_SECONDS ), 'gl_ch_bale_one', array( $post_id, $channel_id ) );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 120 ); // phpcs:ignore
 		}
-	},
-	10,
-	2
+
+		if ( 'wipe' === $s['phase'] ) {
+			$budget = 25;
+			foreach ( $s['wipe'] as $cid => &$w ) {
+				if ( $w['done'] || $budget <= 0 ) {
+					continue;
+				}
+				// a) logged ids
+				while ( $w['mids'] && $budget > 0 ) {
+					gl_ch_call( 'bale', 'deleteMessage', array( 'chat_id' => $w['chat'], 'message_id' => array_pop( $w['mids'] ) ) );
+					$budget--;
+				}
+				if ( $w['mids'] ) {
+					continue;
+				}
+				// b) probe the newest id once, then walk down
+				if ( null === $w['next'] ) {
+					$r = gl_ch_call( 'bale', 'sendMessage', array( 'chat_id' => $w['chat'], 'text' => '…' ) );
+					$n = gl_ch_mid( $r );
+					if ( $n ) {
+						gl_ch_call( 'bale', 'deleteMessage', array( 'chat_id' => $w['chat'], 'message_id' => $n ) );
+					}
+					$w['next']  = ( $n > 1 && $n <= 5000 ) ? $n - 1 : 0; // unusual ids: only logged messages are removed
+					$w['probe'] = $n;
+					$w['note']  = $r[0] ? '' : $r[1];
+					$budget--;
+				}
+				while ( $w['next'] > 0 && $budget > 0 ) {
+					gl_ch_call( 'bale', 'deleteMessage', array( 'chat_id' => $w['chat'], 'message_id' => $w['next'] ) );
+					$w['next']--;
+					$budget--;
+				}
+				if ( $w['next'] <= 0 ) {
+					$w['done'] = 1;
+				}
+			}
+			unset( $w );
+			if ( ! array_filter( $s['wipe'], static fn( $w ) => empty( $w['done'] ) ) ) {
+				foreach ( array_keys( $s['wipe'] ) as $cid ) {
+					gl_ch_mirror_forget( $cid );
+				}
+				$s['phase'] = 'send';
+				$s['jobs']  = gl_ch_mirror_jobs();
+				$s['total'] = count( $s['jobs'] );
+			}
+			gl_ch_mirror_save( $s );
+			gl_ch_mirror_next_tick( 60 );
+			return;
+		}
+
+		// send: one job per tick, 2 minutes apart, inside the posting window
+		if ( ! gl_ch_in_window( time() ) ) {
+			gl_ch_mirror_next_tick( max( 60, gl_ch_window_slot( time() ) - time() ) );
+			return;
+		}
+		$job = array_shift( $s['jobs'] );
+		if ( $job ) {
+			list( , $kind, $ref, $cid ) = $job;
+			$c = gl_ch_channel( $cid );
+			if ( $c ) {
+				if ( 'post' === $kind ) {
+					$log = gl_ch_dispatch( $ref, $cid );
+					$ok  = ! empty( $log[ $cid ]['ok'] );
+					$msg = $log[ $cid ]['msg'] ?? '';
+				} else {
+					$m              = gl_ch_bale_manual()[ $ref ] ?? null;
+					list( $ok, $msg ) = $m ? gl_ch_mirror_send_manual( $m, $c['chat'] ) : array( false, 'پست دستی پیدا نشد' );
+				}
+				if ( $ok ) {
+					$s['sent']++;
+				} else {
+					$s['failed'][] = array( $kind, $ref, $msg );
+				}
+			}
+		}
+		if ( ! $s['jobs'] ) {
+			$s['phase'] = 'done';
+			$s['ended'] = time();
+		}
+		gl_ch_mirror_save( $s );
+		if ( 'done' !== $s['phase'] ) {
+			gl_ch_mirror_next_tick( 120 );
+		}
+	}
 );
 
 add_action(
@@ -166,27 +353,65 @@ add_action(
 		if ( ! get_option( 'gl_ch_bale_rows_v1' ) ) {
 			gl_ch_bale_add_rows();
 		}
-		$state = get_option( 'gl_ch_bale_sync_v1', array() );
-		if ( empty( $state['scheduled'] ) && gl_ch_bot_ready( 'bale' ) ) {
-			gl_ch_bale_schedule_catchup();
+		$s = gl_ch_mirror_state();
+		if ( empty( $s['phase'] ) ) {
+			if ( gl_ch_bot_ready( 'bale' ) && gl_ch_bale_couples() ) {
+				gl_ch_mirror_start();
+			}
+		} elseif ( 'done' !== $s['phase'] && ! wp_next_scheduled( 'gl_ch_mirror_tick' ) ) {
+			gl_ch_mirror_next_tick( 60 ); // the chain broke (cron lost an event): continue
 		}
 	},
 	30
 );
 
-/** Admin notice while the catch-up waits for the Bale bot token / after it is scheduled. */
+/** «اجرای دوباره»: wipe and mirror again (e.g. after making the bot an admin). */
+add_action(
+	'admin_post_gl_ch_mirror_again',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'دسترسی ندارید.' );
+		}
+		check_admin_referer( 'gl_ch_mirror_again' );
+		gl_ch_mirror_start();
+		wp_safe_redirect( wp_get_referer() ?: admin_url() );
+		exit;
+	}
+);
+
+/* Old one-time catch-up events (previous version): handled by the mirror now. */
+add_action( 'gl_ch_bale_one', '__return_null', 10, 2 );
+
+/** Admin notice: waiting for the token / progress / result. */
 add_action(
 	'admin_notices',
 	static function () {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$state = get_option( 'gl_ch_bale_sync_v1', array() );
-		$url   = function_exists( 'gl_ch_settings_url' ) ? gl_ch_settings_url() : admin_url();
-		if ( empty( $state['scheduled'] ) && ! gl_ch_bot_ready( 'bale' ) ) {
-			echo '<div class="notice notice-warning"><p><strong>کانال‌های بله آماده‌اند</strong> ولی توکن ربات بله وارد نشده. <a href="' . esc_url( $url ) . '">توکن را در «انتشار در کانال‌ها» وارد کنید</a> تا هرچه در تلگرام هست به بله هم فرستاده شود.</p></div>';
-		} elseif ( ! empty( $state['scheduled'] ) && (int) ( $state['until'] ?? 0 ) > time() && ( isset( $_GET['page'] ) || 'dashboard' === ( get_current_screen()->id ?? '' ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			echo '<div class="notice notice-info"><p>همگام‌سازی بله: ' . esc_html( gl_fa_num( (int) $state['n'] ) ) . ' مورد از تلگرام به ترتیب در کانال‌های بله منتشر می‌شود (هر ۴ دقیقه یکی، داخل ساعت مجاز).</p></div>';
+		$s   = gl_ch_mirror_state();
+		$url = function_exists( 'gl_ch_settings_url' ) ? gl_ch_settings_url() : admin_url();
+		$fa  = static fn( $n ) => function_exists( 'gl_fa_num' ) ? gl_fa_num( (int) $n ) : (int) $n;
+		if ( empty( $s['phase'] ) ) {
+			if ( ! gl_ch_bot_ready( 'bale' ) ) {
+				echo '<div class="notice notice-warning"><p><strong>همسان‌سازی بله با تلگرام منتظر توکن ربات بله است.</strong> <a href="' . esc_url( $url ) . '">توکن را در «انتشار در کانال‌ها» وارد کنید</a>؛ بعد کانال‌های بله خالی و دقیقاً مثل تلگرام پر می‌شوند.</p></div>';
+			}
+			return;
+		}
+		if ( 'wipe' === $s['phase'] ) {
+			echo '<div class="notice notice-info"><p><strong>همسان‌سازی بله:</strong> در حال پاک کردن پست‌های قبلی کانال‌های بله…</p></div>';
+		} elseif ( 'send' === $s['phase'] ) {
+			echo '<div class="notice notice-info"><p><strong>همسان‌سازی بله:</strong> ' . esc_html( $fa( $s['sent'] ) . ' از ' . $fa( $s['total'] ?? 0 ) ) . ' پست منتشر شد (هر ۲ دقیقه یکی، به ترتیب تلگرام).</p></div>';
+		} elseif ( 'done' === $s['phase'] && ( time() - (int) ( $s['ended'] ?? 0 ) ) < 3 * DAY_IN_SECONDS ) {
+			$fail = (array) ( $s['failed'] ?? array() );
+			$cls  = $fail ? 'notice-warning' : 'notice-success';
+			$again = wp_nonce_url( admin_url( 'admin-post.php?action=gl_ch_mirror_again' ), 'gl_ch_mirror_again' );
+			echo '<div class="notice ' . esc_attr( $cls ) . ' is-dismissible"><p><strong>همسان‌سازی بله تمام شد:</strong> ' . esc_html( $fa( $s['sent'] ) ) . ' پست منتشر شد' . ( $fail ? '، ' . esc_html( $fa( count( $fail ) ) ) . ' مورد ناموفق (' . esc_html( mb_substr( (string) end( $fail )[2], 0, 160 ) ) . ')' : '' ) . '. <a href="' . esc_url( $again ) . '" onclick="return confirm(\'کانال‌های بله دوباره پاک و از نو همسان شوند؟\')">اجرای دوباره</a></p></div>';
+			foreach ( (array) ( $s['wipe'] ?? array() ) as $w ) {
+				if ( ! empty( $w['note'] ) || empty( $w['probe'] ) ) {
+					echo '<div class="notice notice-warning"><p>کانال ' . esc_html( $w['chat'] ) . ': ربات نتوانست پیام بفرستد/پاک کند (' . esc_html( $w['note'] ?? '' ) . '). ربات باید مدیر کانال با اجازه ارسال و حذف پیام باشد.</p></div>';
+				}
+			}
 		}
 	}
 );
