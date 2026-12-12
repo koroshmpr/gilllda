@@ -220,7 +220,7 @@ function gl_ch_photo_ids( $post ) {
 		return array_slice( $ids, 0, 10 );
 	}
 	$id = (int) get_post_thumbnail_id( $post );
-	return $id ? array( $id ) : array();
+	return (array) apply_filters( 'gl_ch_photo_ids', $id ? array( $id ) : array(), $post );
 }
 
 /** Usable source file of an attachment (raster only). */

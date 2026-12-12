@@ -313,6 +313,15 @@ function gl_ch_dispatch( $post_id, $only = null, $force = false ) {
 	if ( gl_ch_blocked_reason( $post_id ) ) {
 		return $log;
 	}
+	// Pre-send check (qa.php): fixable things are fixed; anything else holds the item until it is saved again.
+	if ( function_exists( 'gl_ch_preflight' ) ) {
+		$problems = gl_ch_preflight( $post_id );
+		if ( $problems ) {
+			gl_ch_hold( $post_id, $problems );
+			return $log;
+		}
+		delete_post_meta( $post_id, '_gl_ch_held' );
+	}
 	$lock = 'gl_ch_lock_' . $post_id;
 	if ( get_transient( $lock ) ) {
 		return $log;
@@ -392,6 +401,9 @@ function gl_ch_recent_add( $post_id, $c, $r ) {
 /** Short status of an item: sent / partial / failed / queued / skip / none. */
 function gl_ch_post_status( $post_id ) {
 	$log = get_post_meta( $post_id, '_gl_ch_log', true );
+	if ( get_post_meta( $post_id, '_gl_ch_held', true ) && ! gl_ch_missing_channels_ok( $log ) ) {
+		return 'held';
+	}
 	if ( ! is_array( $log ) || ! $log ) {
 		if ( get_post_meta( $post_id, '_gl_ch_skip', true ) ) {
 			return 'skip';
@@ -424,8 +436,14 @@ function gl_ch_missing_channels( $post_id, $log = null ) {
 	);
 }
 
+/** Has the item reached at least one channel? */
+function gl_ch_missing_channels_ok( $log ) {
+	return is_array( $log ) && array_filter( wp_list_pluck( $log, 'ok' ) );
+}
+
 function gl_ch_status_labels() {
 	return array(
+		'held'    => 'نگه داشته شد (ایراد پیش از ارسال)',
 		'sent'    => 'ارسال شد',
 		'partial' => 'ارسال ناقص',
 		'failed'  => 'ناموفق',

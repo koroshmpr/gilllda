@@ -32,6 +32,7 @@ define( 'GL_MARKETING_MENU', GL_CH_PAGE );
 require GL_CH_DIR . '/options.php';
 require GL_CH_DIR . '/compose.php';
 require GL_CH_DIR . '/send.php';
+require GL_CH_DIR . '/qa.php';
 require GL_CH_DIR . '/legacy.php';
 require GL_CH_DIR . '/bale-sync.php';
 
