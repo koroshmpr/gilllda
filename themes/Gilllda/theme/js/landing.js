@@ -45,22 +45,28 @@
 	ga('view_item', { landing: 1 });
 
 	/* ---------- header: solid on scroll, hide on scroll down, progress ---------- */
-	var top = $('[data-top]'), bar = $('[data-bar]'), prog = $('[data-progress]'), buy = $('#lp-buy'), story = $('[data-3d]');
+	var top = $('[data-top]'), bar = $('[data-bar]'), prog = $('[data-progress]'), buy = $('#lp-buy'), story = $('[data-3d]'), foot = $('.lp-foot');
 	var last = 0, ticking = false;
 	var adminBar = document.getElementById('wpadminbar');
 	function onScroll() {
+		// all reads first, then writes: reading a rect after a class change forces a layout every frame
 		var y = window.scrollY, h = document.documentElement.scrollHeight - innerHeight;
+		var ab = adminBar ? Math.max(0, adminBar.getBoundingClientRect().bottom) : 0;
+		var br = bar && buy ? buy.getBoundingClientRect() : null;
+		var sb = bar && story ? story.getBoundingClientRect().bottom : 0;
+		var ft = bar && foot ? foot.getBoundingClientRect().top : 1e9;
 		// admin bar scrolls away on phones (<600px): keep the header glued right under it
-		if (adminBar) document.body.style.setProperty('--lp-ab', Math.max(0, adminBar.getBoundingClientRect().bottom) + 'px');
+		if (adminBar) document.body.style.setProperty('--lp-ab', ab + 'px');
 		top.classList.toggle('is-solid', y > 30);
 		top.classList.toggle('is-hidden', y > 400 && y > last);
 		if (prog) prog.style.transform = 'scaleX(' + (h > 0 ? y / h : 0) + ')';
 		if (bar && buy) {
-			var r = buy.getBoundingClientRect();
-			var inBuy = r.top < innerHeight * 0.8 && r.bottom > innerHeight * 0.2;
+			var inBuy = br.top < innerHeight * 0.8 && br.bottom > innerHeight * 0.2;
 			// the 3D story has its own buy card at the end: keep the bar out of the way while it plays
-			var inStory = story && story.getBoundingClientRect().bottom > innerHeight * 0.5;
-			var on = y > innerHeight * 0.7 && !inBuy && !inStory;
+			var inStory = story && sb > innerHeight * 0.5;
+			// …and off the footer, so its links are never under the bar
+			var atFoot = ft < innerHeight - 40;
+			var on = y > innerHeight * 0.7 && !inBuy && !inStory && !atFoot;
 			bar.classList.toggle('is-on', on);
 			bar.setAttribute('aria-hidden', on ? 'false' : 'true');
 			var link = bar.querySelector('a'); if (link) link.tabIndex = on ? 0 : -1;

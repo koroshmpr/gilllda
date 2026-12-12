@@ -38,7 +38,7 @@
 @keyframes lp3-float{50%{translate:0 -10px}}
 .lp3__set,.lp3__f{position:absolute;inset:0}
 .lp3__set{transform-style:preserve-3d}
-.lp3__f{width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none;backface-visibility:hidden;will-change:opacity,transform}
+.lp3__f{width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none;backface-visibility:hidden}
 /* lit floor: a pool of light in the bag's colour + a contact shadow */
 .lp3__floor{position:absolute;left:50%;bottom:6%;width:110%;height:26%;transform:translate(-50%,50%);pointer-events:none}
 .lp3__ring{position:absolute;inset:0;border-radius:50%;
@@ -260,7 +260,7 @@ html.lp-is3d{
 .lp-stack.lp-is3d .lp-section,.lp-stack.lp-is3d .lp-final{background-color:#070b14;border-radius:36px 36px 0 0;border-top:1px solid rgba(255,255,255,.08);box-shadow:0 -30px 60px -24px rgba(0,0,0,.6);overflow:clip}
 .lp-stack.lp-is3d .is-stack{position:sticky;top:0}
 .lp-stack.lp-is3d .lp-final{background-color:#070b14}
-.lp-stack.lp-is3d .is-stack::after{content:"";position:absolute;inset:0;z-index:20;background:#03050a;opacity:var(--dim,0);pointer-events:none;border-radius:inherit;will-change:opacity}
+.lp-stack.lp-is3d .is-stack::after{content:"";position:absolute;inset:0;z-index:20;background:#03050a;opacity:var(--dim,0);pointer-events:none;border-radius:inherit}
 .lp-stack.lp-is3d .lp-buy__media{position:relative;top:0}
 @media (max-width:767px){.lp-stack.lp-is3d .lp-section,.lp-stack.lp-is3d .lp-final{border-radius:26px 26px 0 0}}
 
@@ -273,3 +273,10 @@ html.lp-is3d{
 .lp-curtain.is-out span{transform:translate3d(0,-110%,0);border-radius:0 0 50% 50%/0 0 14% 14%;transition:transform .6s cubic-bezier(.7,0,.3,1),border-radius .6s}
 .lp-arrive{animation:lp-arrive .8s cubic-bezier(.2,.8,.2,1) both}
 @keyframes lp-arrive{from{translate:0 60px;opacity:.4}}
+
+/* Phones: keep the GPU light — no animated blur, no painted pulse (box-shadow repaints the whole stage) */
+@media (max-width:1023px),(pointer:coarse){
+	.lp-is3d .lp-blob{filter:none;animation:none;will-change:auto;opacity:.4}
+	.lp-is3d .lp-dot{animation:none;box-shadow:0 0 0 4px color-mix(in oklab,var(--lp-accent) 30%,transparent)}
+	.lp-is3d .lp3__shadow{animation:none}
+}

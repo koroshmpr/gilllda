@@ -74,7 +74,11 @@
 		}
 		for (var j = 0; j < n; j++) {
 			var f = F[j], o = out[j] * weight;
-			if (Math.abs(o - f.o) > 0.002) { f.img.style.opacity = o.toFixed(3); f.o = o; }
+			if (Math.abs(o - f.o) > 0.002) {
+				// hidden frames leave the GPU (no layer, no raster) instead of sitting there at opacity 0
+				if ((o > 0) !== (f.o > 0)) f.img.style.visibility = o > 0 ? '' : 'hidden';
+				f.img.style.opacity = o.toFixed(3); f.o = o;
+			}
 			if (o > 0) {
 				// mirror only the in-between angles; front and back stay true (logos, clasps)
 				var flip = mirror && f.a > 0 && f.a < 180 ? ' scaleX(-1)' : '';
@@ -258,8 +262,8 @@
 			else if (i === st.setTo) w = st.mix;
 			if (i === 0 || i === st.set || i === st.setTo || set.o > 0) paintSet(set, st.angle, w * (1 - sp));
 		});
-		if (special.top) special.top.style.opacity = st.top.toFixed(3);
-		if (special.inside) special.inside.style.opacity = st.inside.toFixed(3);
+		if (special.top) { special.top.style.opacity = st.top.toFixed(3); special.top.style.visibility = st.top > 0 ? '' : 'hidden'; }
+		if (special.inside) { special.inside.style.opacity = st.inside.toFixed(3); special.inside.style.visibility = st.inside > 0 ? '' : 'hidden'; }
 
 		// WebGL model: turning parts in 3D, inside/colours from the photos
 		if (gl) {
@@ -371,13 +375,17 @@
 		mark.setAttribute('aria-hidden', 'true');
 		el.parentNode.insertBefore(mark, el);
 		el._mark = mark;
-		el.style.zIndex = String(3 + i);
 	});
 
-	if (!reduce && panels.length) {
+	// Phones: no stacked cards. Every sticky card (and its dimmer) is a full-screen GPU layer; on a phone at
+	// 3× density that is hundreds of MB and the scroll stutters. Sections just scroll, with their reveals.
+	var coarse = matchMedia('(pointer: coarse)').matches;
+	if (!reduce && panels.length && !coarse) {
 		html.classList.add('lp-stack');
+		// stacking order only for the cards (a z-index above the animated marquee promotes every later section to a GPU layer)
+		panels.forEach(function (el, i) { el.style.zIndex = String(3 + i); });
 		var vh = innerHeight;
-		var coarse = matchMedia('(pointer: coarse)').matches, lastW = innerWidth;
+		var lastW = innerWidth;
 		var place = function (e) {
 			if (e && e.type === 'resize' && coarse && innerWidth === lastW && Math.abs(innerHeight - vh) < 160) return;
 			lastW = innerWidth;

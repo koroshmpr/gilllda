@@ -268,7 +268,7 @@ html,body.lp{max-width:100%;overflow-x:clip}
 .lp-card__price ins{text-decoration:none;color:var(--lp-ink);font-weight:700}
 
 /* ---------- footer / bar / zoom ---------- */
-.lp-foot{padding:2rem 0 calc(2rem + 76px);border-top:1px solid var(--lp-line);font-size:.85rem;color:var(--lp-muted)}
+.lp-foot{padding:2rem 0 calc(2rem + 96px + env(safe-area-inset-bottom));border-top:1px solid var(--lp-line);font-size:.85rem;color:var(--lp-muted)}
 .lp-foot__in{display:flex;flex-wrap:wrap;gap:1rem 2rem;justify-content:space-between}
 .lp-bar{position:fixed;inset:auto 0 0;z-index:45;padding:10px 12px calc(10px + env(safe-area-inset-bottom));transform:translateY(120%);transition:transform .5s var(--lp-ease)}
 .lp-bar.is-on{transform:none}
