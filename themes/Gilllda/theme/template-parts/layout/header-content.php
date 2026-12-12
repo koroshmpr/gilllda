@@ -27,13 +27,12 @@ $activeClass = 'max-lg:!bg-primary/15 border max-lg:!border-primary/20 max-lg:ro
 
             <div class="flex items-center max-lg:justify-between max-lg:w-full gap-1 lg:gap-3">
                 <?php
-                if (!wp_is_mobile()):
-                    // Magazine pages → articles channel, store pages → shop channel
-                    $channel = gl_header_channel();
-                    if ($channel) {
-                        get_template_part('template-parts/global/channel-btn', null, ['type' => $channel]);
-                    }
-                endif;
+                // Channels button: desktop header only (this bar is the bottom nav on mobile, the
+                // mobile top bar has its own). CSS, not wp_is_mobile(), so cached pages stay right.
+                $channel = gl_header_channel();
+                if ($channel) {
+                    get_template_part('template-parts/global/channel-btn', null, ['type' => $channel, 'class' => 'max-lg:hidden']);
+                }
 
                 $baseClass = 'relative lg:bg-gray-50 justify-center lg:border border-gray-200 p-2 lg:min-h-10 lg:min-w-10 max-lg:py-3 max-lg:flex-1 hover:bg-primary hover:border-primary hover:text-white flex items-center gap-3 cursor-pointer max-lg:rounded-2xl lg:rounded-2xl transition-all duration-300';
                 $baseSvgClass = 'max-lg:size-5.5 duration-300 transition-all';

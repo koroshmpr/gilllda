@@ -366,3 +366,56 @@ function gl_header_channel() {
 	}
 	return '';
 }
+
+/**
+ * Public channels for visitors (header modal, contact page).
+ * $kind: 'blog' → channels receiving articles, 'shop' → products / customer gallery, '' → all.
+ * Source: «انتشار در کانال‌ها» rows with a public @username, plus the legacy ACF option `channels`
+ * (Telegram links per blog/shop) so a link set only there still shows. Deduplicated by URL.
+ *
+ * @return array<int, array{net:string, name:string, handle:string, url:string, kind:string}>
+ */
+function gl_public_channels( $kind = '' ) {
+	$want = array(
+		'blog' => array( 'post' ),
+		'shop' => array( 'product', 'gl_showcase' ),
+	);
+	$out  = array();
+	$add  = static function ( $net, $url, $name, $k ) use ( &$out ) {
+		$url = esc_url_raw( (string) $url );
+		if ( '' === $url || isset( $out[ $url ] ) ) {
+			return;
+		}
+		$handle = preg_match( '#(?:t\.me|ble\.ir|bale\.ai)/(?:s/)?([A-Za-z0-9_]+)#', $url, $m ) ? '@' . $m[1] : '';
+		if ( '' === $name ) {
+			$name = 'blog' === $k ? 'مجله گیلدا' : ( 'shop' === $k ? 'فروشگاه گیلدا' : 'گیلدا' );
+		}
+		$out[ $url ] = array( 'net' => $net, 'name' => $name, 'handle' => $handle, 'url' => $url, 'kind' => $k );
+	};
+
+	foreach ( gl_ch_settings()['channels'] as $c ) {
+		if ( empty( $c['on'] ) ) {
+			continue;
+		}
+		$types = (array) $c['types'];
+		$k     = array_intersect( $types, $want['blog'] ) ? 'blog' : ( array_intersect( $types, $want['shop'] ) ? 'shop' : '' );
+		if ( '' !== $kind && ! array_intersect( $types, $want[ $kind ] ?? array() ) ) {
+			continue;
+		}
+		$add( $c['net'], gl_ch_channel_url( $c ), trim( (string) ( $c['name'] ?? '' ) ), $k );
+	}
+
+	if ( function_exists( 'get_field' ) ) {
+		$acf = (array) get_field( 'channels', 'option' );
+		foreach ( array( 'blog', 'shop' ) as $k ) {
+			if ( '' !== $kind && $k !== $kind ) {
+				continue;
+			}
+			$l   = $acf[ $k ] ?? null;
+			$url = is_array( $l ) ? ( $l['url'] ?? ( $l['link'] ?? '' ) ) : (string) $l;
+			$add( false !== strpos( $url, 'ble.ir' ) ? 'bale' : 'telegram', $url, '', $k );
+		}
+	}
+
+	return array_values( $out );
+}

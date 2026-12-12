@@ -101,6 +101,15 @@ $form_id = get_field('gravity_form');
                             <?php get_template_part('template-parts/global/social-links', null , ['class' => 'border-primary/10 text-white hover:bg-primary/90 bg-primary']); ?>
                         </nav>
                     </div>
+
+                    <?php $gl_all_channels = function_exists('gl_public_channels') ? gl_public_channels() : [];
+                    if ($gl_all_channels) : ?>
+                        <!-- All Telegram / Bale channels (articles + products) -->
+                        <div class="relative z-10 mt-10 pt-8 border-t border-gray-200">
+                            <p class="text-sm font-bold text-gray-500 mb-5">کانال‌های گیلدا در تلگرام و بله</p>
+                            <?php get_template_part('template-parts/global/channel-list', null, ['channels' => $gl_all_channels, 'nets' => function_exists('gl_ch_networks') ? gl_ch_networks() : [], 'class' => 'sm:grid-cols-2 lg:grid-cols-1']); ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
             </div>

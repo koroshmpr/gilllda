@@ -22,6 +22,7 @@ endif;
 // ۳. مدال‌ها (Modals)
 get_template_part('template-parts/layout/header/menu-modal');
 get_template_part('template-parts/layout/header/search-modal');
+get_template_part('template-parts/global/channels-modal');
 
 if ( $woo_active ) :
     get_template_part('template-parts/product/category-modal');
