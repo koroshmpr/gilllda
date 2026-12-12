@@ -7,9 +7,10 @@ get_template_part('template-parts/homepage/banners');
 $args = array(
     'class' => 'px-0 container',
     'mobilePerPage' => '1.7',
-    'tabletPerPage' => '2.3',
-    'lapTopPerPage' => '3.3',
+    'tabletPerPage' => '3.2',
+    'lapTopPerPage' => '3.8',
     'perPage' => '4.5',
+    'widePerPage' => '5.5',
 );
 get_template_part('template-parts/product/colored-product-slider', null, $args);
 
@@ -43,9 +44,10 @@ if ($categories) :
         $args = array(
             'category' => $category,
             'mobilePerPage' => '1.7',
-            'tabletPerPage' => '2.3',
-            'lapTopPerPage' => '3.3',
-            'perPage' => '4.2',
+            'tabletPerPage' => '3.2',
+            'lapTopPerPage' => '3.8',
+            'perPage' => '4.5',
+            'widePerPage' => '5.5',
         );
         echo '<div class="[content-visibility:auto] [contain-intrinsic-size:auto_400px]">';
         get_template_part('template-parts/product/category-product-slider', null, $args);

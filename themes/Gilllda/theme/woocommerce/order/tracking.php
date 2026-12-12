@@ -67,7 +67,7 @@ $notes = $order->get_customer_order_notes();
 				<li class="comment note gl-timeline__item<?php echo 0 === $gl_n ? ' is-latest' : ''; ?>">
 					<div class="comment_container">
 						<div class="comment-text">
-							<p class="meta text-xs text-gray-400"><?php echo esc_html( function_exists( 'gl_acc_date' ) ? gl_acc_date( strtotime( $note->comment_date ), true ) : date_i18n( 'Y/m/d H:i', strtotime( $note->comment_date ) ) ); ?></p>
+							<p class="meta text-xs text-gray-400"><?php echo esc_html( function_exists( 'gl_acc_date' ) ? gl_acc_date( strtotime( $note->comment_date_gmt ), true ) : date_i18n( 'Y/m/d H:i', strtotime( $note->comment_date ) ) ); ?></p>
 							<div class="description mt-1 text-sm leading-7 text-gray-700 [&_p]:m-0">
 								<?php echo wp_kses_post( wpautop( wptexturize( $note->comment_content ) ) ); ?>
 							</div>

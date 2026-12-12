@@ -402,7 +402,26 @@ function gl_ch_post_status( $post_id ) {
 		return get_post_meta( $post_id, 'gl_tg_sent', true ) ? 'legacy' : 'none';
 	}
 	$ok = count( array_filter( wp_list_pluck( $log, 'ok' ) ) );
+	if ( $ok && $ok === count( $log ) && gl_ch_missing_channels( $post_id, $log ) ) {
+		return 'partial'; // e.g. a Bale channel added after the item went to Telegram
+	}
 	return $ok === count( $log ) ? 'sent' : ( $ok ? 'partial' : 'failed' );
+}
+
+/** Active channels for the item's type that have not received it yet (not in the log, not sent by the old module). */
+function gl_ch_missing_channels( $post_id, $log = null ) {
+	if ( null === $log ) {
+		$log = get_post_meta( $post_id, '_gl_ch_log', true );
+		$log = is_array( $log ) ? $log : array();
+	}
+	return array_values(
+		array_filter(
+			gl_ch_active_channels( get_post_type( $post_id ) ),
+			static function ( $c ) use ( $post_id, $log ) {
+				return empty( $log[ $c['id'] ]['ok'] ) && ! gl_ch_legacy_sent( $post_id, $c );
+			}
+		)
+	);
 }
 
 function gl_ch_status_labels() {
@@ -521,7 +540,7 @@ function gl_ch_backlog_candidates( $types ) {
 		array_filter(
 			$ids,
 			static function ( $id ) {
-				return ! get_post_meta( $id, '_gl_ch_skip', true ) && in_array( gl_ch_post_status( $id ), array( 'none', 'failed', 'legacy' ), true );
+				return ! get_post_meta( $id, '_gl_ch_skip', true ) && in_array( gl_ch_post_status( $id ), array( 'none', 'failed', 'legacy', 'partial' ), true ) && gl_ch_missing_channels( $id );
 			}
 		)
 	);

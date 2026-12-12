@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $gl_user  = wp_get_current_user();
-$gl_since = $gl_user->user_registered ? gl_acc_date( strtotime( $gl_user->user_registered ) + (int) ( get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ), false ) : '';
+$gl_since = $gl_user->user_registered ? gl_acc_date( strtotime( $gl_user->user_registered ), false ) : '';
 $gl_items = wc_get_account_menu_items();
 $gl_out   = $gl_items['customer-logout'] ?? null;
 unset( $gl_items['customer-logout'] );

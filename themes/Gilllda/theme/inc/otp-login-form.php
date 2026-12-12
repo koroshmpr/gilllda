@@ -259,36 +259,93 @@ function handle_kavenegar_register_user() {
 // PLAN B: ورود و ثبت‌نام کلاسیک (با رمز عبور)
 // ==========================================
 
-// ۴. ورود با ایمیل/نام کاربری
+// ۴. ورود با موبایل / ایمیل / نام کاربری
 add_action('wp_ajax_nopriv_classic_login', 'handle_classic_login');
 function handle_classic_login() {
     check_ajax_referer('my-nonce', 'security');
 
-    $username = sanitize_text_field(wp_unslash($_POST['username'] ?? ''));
+    $username = trim(sanitize_text_field(wp_unslash($_POST['username'] ?? '')));
     $password = (string) wp_unslash($_POST['password'] ?? '');
+    if ($username === '' || $password === '') {
+        wp_send_json_error(['message' => 'موبایل یا ایمیل و رمز عبور را وارد کنید.']);
+    }
 
     // محدودیت حدس رمز: ۸ تلاش ناموفق در ۱۵ دقیقه برای هر آی‌پی یا نام کاربری
     $keys = ['login_fail_ip_' . md5(gl_client_ip()), 'login_fail_u_' . md5(strtolower($username))];
     foreach ($keys as $key) {
         if ((int) get_transient($key) >= 8) {
-            wp_send_json_error(['message' => 'تلاش‌های ناموفق زیاد بود. لطفا ۱۵ دقیقه دیگر دوباره تلاش کنید یا با کد پیامکی وارد شوید.']);
+            wp_send_json_error(['message' => 'تلاش‌های ناموفق زیاد بود. ۱۵ دقیقه دیگر دوباره امتحان کنید یا رمز عبور را بازیابی کنید.']);
         }
     }
 
-    $creds = ['user_login' => $username, 'user_password' => $password, 'remember' => true];
-    $user = wp_signon($creds, is_ssl());
+    $user = wp_signon(['user_login' => $username, 'user_password' => $password, 'remember' => true], is_ssl());
 
     if (is_wp_error($user)) {
-        foreach ($keys as $key) {
-            set_transient($key, (int) get_transient($key) + 1, 15 * MINUTE_IN_SECONDS);
+        $code = $user->get_error_code();
+        if (in_array($code, ['invalid_username', 'incorrect_password', 'invalid_email', 'empty_username', 'empty_password', 'authentication_failed'], true)) {
+            foreach ($keys as $key) {
+                set_transient($key, (int) get_transient($key) + 1, 15 * MINUTE_IN_SECONDS);
+            }
+            wp_send_json_error(['message' => 'موبایل/ایمیل یا رمز عبور درست نیست.']);
         }
-        wp_send_json_error(['message' => 'نام کاربری یا رمز عبور اشتباه است.']);
+        // افزونه امنیتی (تأیید دومرحله‌ای، کپچا و …) ورود را نگه داشته: صفحه ورود وردپرس همه مراحلش را دارد
+        $msg = trim(wp_strip_all_tags($user->get_error_message()));
+        wp_send_json_error([
+            'message'  => $msg !== '' ? $msg : 'برای این حساب یک مرحله تأیید دیگر لازم است.',
+            'fallback' => wp_login_url(wp_validate_redirect(wp_unslash($_POST['redirect_to'] ?? ''), admin_url())),
+        ]);
     }
     foreach ($keys as $key) {
         delete_transient($key);
     }
     wp_send_json_success(['action' => 'logged_in']);
 }
+
+/**
+ * ورود با شماره موبایل در همه فرم‌ها (فرم اختصاصی، فرم ورود تسویه‌حساب ووکامرس و wp-login):
+ * اگر «نام کاربری» یک موبایل ایران باشد (ارقام فارسی هم قبول)، حساب صاحب آن شماره پیدا می‌شود.
+ */
+add_filter('authenticate', function ($user, $username, $password) {
+    if ($user instanceof WP_User || !is_string($username) || $username === '' || strpos($username, '@') !== false) {
+        return $user;
+    }
+    // فقط ورودی‌ای که جز رقم و فاصله/خط تیره/+ چیزی ندارد شماره حساب می‌شود (نام کاربری «ali0912…» نه)
+    $compact = preg_replace('/[\s\-+()]/u', '', gl_normalize_digits_keep($username));
+    if (!preg_match('/^\d{10,12}$/', $compact)) {
+        return $user;
+    }
+    $digits = $compact;
+    if (strlen($digits) === 12 && strpos($digits, '98') === 0) {
+        $digits = '0' . substr($digits, 2);
+    } elseif (strlen($digits) === 10 && $digits[0] === '9') {
+        $digits = '0' . $digits;
+    }
+    if (!preg_match('/^09\d{9}$/', $digits)) {
+        return $user;
+    }
+    $found = gl_find_user_by_phone($digits);
+    if (!$found) {
+        return $user;
+    }
+    return wp_authenticate_username_password(null, $found->user_login, $password);
+}, 15, 3);
+
+/** فقط تبدیل ارقام (بدون حذف حروف) — برای تشخیص این‌که ورودی واقعاً شماره است. */
+function gl_normalize_digits_keep($value) {
+    return strtr((string) $value, [
+        '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+        '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+    ]);
+}
+
+// نشست: با «مرا به خاطر بسپار» (که فرم‌های سایت همیشه می‌فرستند) ۳۰ روز وارد می‌مانید
+add_filter('auth_cookie_expiration', function ($length, $user_id, $remember) {
+    return $remember ? 30 * DAY_IN_SECONDS : $length;
+}, 10, 3);
+add_filter('woocommerce_login_credentials', function ($creds) {
+    $creds['remember'] = true;
+    return $creds;
+});
 
 // ۵. ثبت نام با رمز عبور
 add_action('wp_ajax_nopriv_classic_register', 'handle_classic_register');
@@ -316,11 +373,11 @@ function handle_classic_register() {
 
     $existing_users_with_phone = get_users(['meta_key' => 'billing_phone', 'meta_value' => $phone, 'number' => 1]);
     if (!empty($existing_users_with_phone)) {
-        wp_send_json_error(['message' => 'این شماره موبایل قبلاً در سیستم ثبت شده است.']);
+        wp_send_json_error(['message' => 'با این شماره قبلاً حساب ساخته شده است؛ با همین شماره و رمزتان وارد شوید.', 'login' => $phone]);
     }
 
     if (email_exists($email)) {
-        wp_send_json_error(['message' => 'با این ایمیل قبلاً حساب ساخته شده است. وارد شوید یا رمز را بازیابی کنید.']);
+        wp_send_json_error(['message' => 'با این ایمیل قبلاً حساب ساخته شده است؛ وارد شوید یا رمز را بازیابی کنید.', 'login' => $email]);
     }
     if ($username === '') {
         $username = gl_username_from_email($email);

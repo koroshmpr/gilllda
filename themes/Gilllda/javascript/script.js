@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			let perPageLapTop = slider.dataset.laptop ? parseFloat(slider.dataset.laptop) : 3.5;
 			let perPageTablet = slider.dataset.tablet ? parseFloat(slider.dataset.tablet) : 1.7;
 			let perPageMobile = slider.dataset.mobile ? parseFloat(slider.dataset.mobile) : 1.1;
+			let perPageWide = slider.dataset.wide ? parseFloat(slider.dataset.wide) : perPage;
 			let perfix = slider.dataset.perfix ?? 'slider';
 			let direction = slider.dataset.direction ?? 'horizontal';
 			let index = slider.dataset.index ?? i;
@@ -45,15 +46,24 @@ document.addEventListener('DOMContentLoaded', function () {
 				spaceBetween: space,
 				slidesPerView: perPageMobile,
 				centeredSlides: false,
+				// Breakpoints follow the container widths (640 / 768 / 1024 / 1280 / 1536) so a card keeps
+				// roughly the same size everywhere: data-mobile < 576 ≤ (between) < 768 ≤ data-tablet
+				// < 1024 ≤ data-laptop < 1280 ≤ data-perpage < 1536 ≤ data-wide (defaults to data-perpage).
 				breakpoints: {
-					1440: {
-						slidesPerView: perPage,
+					576: {
+						slidesPerView: Math.round(((perPageMobile + perPageTablet) / 2) * 10) / 10,
 					},
 					768: {
 						slidesPerView: perPageTablet,
 					},
-					1224: {
+					1024: {
 						slidesPerView: perPageLapTop,
+					},
+					1280: {
+						slidesPerView: perPage,
+					},
+					1536: {
+						slidesPerView: perPageWide,
 					}
 				},
 				pagination: {

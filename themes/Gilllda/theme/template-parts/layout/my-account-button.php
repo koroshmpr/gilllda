@@ -13,7 +13,7 @@ $svg_args = array('size' => $args['svgSize'] ?? '', 'class' => $args['svgClass']
         <?php if (is_user_logged_in()) : ?>
             href="<?php echo esc_url(wc_get_page_permalink('myaccount')); ?>"
         <?php else : ?>
-            href="<?php echo esc_url(get_permalink(get_option('woocommerce_myaccount_page_id'))); ?>"
+            href="<?php echo esc_url(home_url('/login/')); ?>"
         <?php endif; ?>
             class="<?= $args['class'] ?? ''; ?> flex items-center gap-1 text-sm transition-transform duration-200 <?= is_user_logged_in()? 'lg:p-1': ''; ?>"
     >

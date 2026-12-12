@@ -82,7 +82,7 @@ $notes = $order->get_customer_order_notes();
 					<div class="woocommerce-OrderUpdate-inner comment_container">
 						<div class="woocommerce-OrderUpdate-text comment-text">
 							<p class="woocommerce-OrderUpdate-meta meta text-xs text-gray-400">
-								<time datetime="<?php echo esc_attr( mysql2date( 'c', $note->comment_date ) ); ?>"><?php echo esc_html( gl_acc_date( strtotime( $note->comment_date ), true ) ); ?></time>
+								<time datetime="<?php echo esc_attr( mysql2date( 'c', $note->comment_date ) ); ?>"><?php echo esc_html( gl_acc_date( strtotime( $note->comment_date_gmt ), true ) ); ?></time>
 							</p>
 							<div class="woocommerce-OrderUpdate-description description mt-1 text-sm leading-7 text-gray-700 [&_p]:m-0">
 								<?php echo wp_kses_post( wpautop( wptexturize( $note->comment_content ) ) ); ?>

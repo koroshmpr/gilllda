@@ -1,391 +1,337 @@
 <?php
 /**
  * Template Name: Login
+ *
+ * ورود / ثبت‌نام: موبایل یا ایمیل یا نام کاربری + رمز (inc/otp-login-form.php)؛
+ * اگر پیامک کاوه‌نگار تنظیم باشد مسیر ورود با کد پیامکی هم فعال می‌شود.
+ * بعد از ورود به redirect_to (یا حساب کاربری) برمی‌گردد؛ نشست ۳۰ روز می‌ماند.
  */
 get_header();
 $otp_enabled = function_exists('gl_otp_enabled') && gl_otp_enabled();
+$account_url = function_exists('wc_get_page_permalink') ? wc_get_page_permalink('myaccount') : home_url('/');
+$redirect    = wp_validate_redirect(isset($_GET['redirect_to']) ? wp_unslash($_GET['redirect_to']) : '', $account_url);
+$to_checkout = function_exists('wc_get_checkout_url') && strpos($redirect, untrailingslashit(wc_get_checkout_url())) === 0;
+$start       = isset($_GET['register']) ? 5 : ($otp_enabled ? 1 : 4);
+
+$input = 'block w-full min-h-12 rounded-2xl border border-gray-200 bg-white px-4 text-base text-gray-900 placeholder:text-gray-400 transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10';
+$label = 'mb-1.5 block text-sm font-bold text-gray-700';
+$btn   = 'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 font-bold text-white transition disabled:cursor-wait disabled:opacity-60';
+$eye   = '<svg x-show="!show" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg x-show="show" x-cloak width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.1 6.1A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4-.8"/></svg>';
+$spin  = '<svg x-show="isLoading" x-cloak class="size-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 ?>
-    <section dir="rtl" class="flex items-center max-lg:px-5 justify-center min-h-[93.5vh] bg-primary py-10">
-        <div x-data="otpAuth()" class="w-full container max-w-96 transition-all duration-500 p-5 bg-white rounded-2xl shadow-lg">
-            <?php get_template_part('template-parts/global/logo', null, ['logoSize' => 'max-h-16 w-auto']); ?>
-            <h1 class="text-2xl font-bold text-center text-gray-800 my-3"><?php the_title(); ?></h1>
+<section dir="rtl" class="relative flex min-h-[calc(100svh-4rem)] items-center justify-center overflow-hidden bg-gray-50 px-4 py-10">
+    <div class="pointer-events-none absolute -top-40 start-1/4 size-[28rem] rounded-full bg-secondary/10 blur-3xl" aria-hidden="true"></div>
+    <div class="pointer-events-none absolute -bottom-40 -start-20 size-[24rem] rounded-full bg-primary/10 blur-3xl" aria-hidden="true"></div>
 
-            <div x-show="errorMessage" x-cloak role="alert" aria-live="assertive" class="mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm text-center" x-text="errorMessage"></div>
+    <div x-data="otpAuth()" class="relative w-full max-w-md">
+        <div class="rounded-3xl border border-gray-100 bg-white p-6 shadow-xl shadow-primary/5 sm:p-8">
+            <a href="<?= esc_url(home_url('/')); ?>" class="mx-auto block w-fit" aria-label="صفحه اصلی">
+                <?php get_template_part('template-parts/global/logo', null, ['logoSize' => 'max-h-12 w-auto']); ?>
+            </a>
+            <h1 class="mt-4 text-center text-2xl font-black text-gray-900" x-text="title"><?= esc_html($start === 5 ? 'ساخت حساب در گیلدا' : 'ورود به گیلدا'); ?></h1>
+            <p class="mt-1.5 text-center text-sm leading-6 text-gray-500" x-text="subtitle">
+                <?= esc_html($to_checkout ? 'برای ثبت سفارش وارد شوید؛ سبد خریدتان سر جایش می‌ماند.' : 'پیگیری سفارش‌ها، آدرس‌های ذخیره‌شده و خرید سریع‌تر.'); ?>
+            </p>
 
-            <div class="relative min-h-64 mt-6 p-3 overflow-hidden">
+            <!-- تب ورود / ثبت‌نام -->
+            <div x-show="step === 4 || step === 5 || step === 1" class="mt-6 grid grid-cols-2 rounded-2xl bg-gray-100 p-1" role="tablist" aria-label="ورود یا ثبت‌نام">
+                <button type="button" role="tab" :aria-selected="step !== 5" @click="go2(<?= $otp_enabled ? 1 : 4; ?>)"
+                        class="min-h-11 rounded-xl text-sm font-bold transition" :class="step !== 5 ? 'bg-white text-primary shadow-sm' : 'text-gray-500 hover:text-gray-800'">ورود</button>
+                <button type="button" role="tab" :aria-selected="step === 5" @click="go2(5)"
+                        class="min-h-11 rounded-xl text-sm font-bold transition" :class="step === 5 ? 'bg-white text-primary shadow-sm' : 'text-gray-500 hover:text-gray-800'">ثبت‌نام</button>
+            </div>
 
+            <!-- پیام خطا -->
+            <div x-show="errorMessage" x-cloak role="alert" aria-live="assertive" class="mt-5 flex items-start gap-2 rounded-2xl bg-red-50 p-3 text-sm leading-6 text-secondary">
+                <svg class="mt-0.5 size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+                <div class="min-w-0">
+                    <p x-text="errorMessage"></p>
+                    <button type="button" x-show="loginHint" @click="loginUsername = loginHint; go2(4); $nextTick(() => $refs.pass && $refs.pass.focus())" class="mt-1 font-bold underline underline-offset-4">ورود با همین حساب</button>
+                    <a x-show="fallbackUrl" :href="fallbackUrl" class="mt-1 inline-block font-bold underline underline-offset-4">ادامه ورود در صفحه امن وردپرس</a>
+                </div>
+            </div>
+
+            <div class="mt-6">
                 <?php if ($otp_enabled) : ?>
-                <div x-show="step === 1"
-                     x-transition:enter="transition transform ease-out duration-300 delay-100"
-                     x-transition:enter-start="-translate-x-full opacity-0"
-                     x-transition:enter-end="translate-x-0 opacity-100"
-                     x-transition:leave="transition transform ease-in duration-300 absolute w-full top-0 left-0"
-                     x-transition:leave-start="translate-x-0 opacity-100"
-                     x-transition:leave-end="translate-x-full opacity-0"
-                     class="w-full">
-                    <div class="mb-4">
-                        <label class="block text-gray-700 text-sm font-bold mb-2">شماره موبایل</label>
-                        <input type="tel"
-                               x-model="phone"
-                               @keydown.enter="sendOtp()"
-                               placeholder="09123456789"
-                               class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-left dir-ltr">
-                    </div>
-                    <button @click="sendOtp()" :disabled="isLoading" class="w-full bg-primary text-white font-bold p-4 rounded-lg hover:bg-primary/90 cursor-pointer transition disabled:opacity-50">
-                        <span x-show="!isLoading">ارسال کد تایید</span>
-                        <span x-show="isLoading">در حال ارسال...</span>
-                    </button>
+                    <!-- ۱. موبایل برای کد پیامکی -->
+                    <form x-show="step === 1" @submit.prevent="sendOtp()" <?= $start !== 1 ? 'style="display:none"' : ''; ?> class="space-y-4">
+                        <div>
+                            <label for="gl-otp-phone" class="<?= $label; ?>">شماره موبایل</label>
+                            <input id="gl-otp-phone" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" x-model="phone" placeholder="09123456789" class="<?= $input; ?> text-left" required>
+                        </div>
+                        <button type="submit" :disabled="isLoading" class="<?= $btn; ?> bg-primary hover:bg-primary/90"><?= $spin; ?><span>دریافت کد ورود</span></button>
+                        <button type="button" @click="go2(4)" class="w-full min-h-11 text-sm font-bold text-gray-500 hover:text-primary">ورود با رمز عبور</button>
+                    </form>
 
-                    <div class="mt-6 border-t border-gray-200 pt-4 text-center">
-                        <button @click="step = 4; errorMessage = ''" class="text-sm text-gray-600 hover:text-primary transition font-medium">
-                            ورود با ایمیل و رمز عبور
-                        </button>
-                    </div>
-                </div>
+                    <!-- ۲. کد پیامکی -->
+                    <form x-show="step === 2" @submit.prevent="verifyOtp()" style="display:none" class="space-y-4">
+                        <p class="text-center text-sm text-gray-600">کد ۵ رقمی ارسال‌شده به <span dir="ltr" class="font-bold text-gray-900" x-text="phone"></span></p>
+                        <input type="text" x-model="otp" x-ref="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="5" dir="ltr" placeholder="- - - - -" aria-label="کد تأیید" class="<?= $input; ?> text-center text-xl tracking-[0.5em]" @input="if (en(otp).length === 5) verifyOtp()">
+                        <button type="submit" :disabled="isLoading" class="<?= $btn; ?> bg-primary hover:bg-primary/90"><?= $spin; ?><span>تأیید و ورود</span></button>
+                        <div class="flex items-center justify-between text-sm">
+                            <button type="button" @click="go2(1); clearInterval(intervalId)" class="min-h-11 font-bold text-gray-500 hover:text-primary">اصلاح شماره</button>
+                            <button type="button" @click="sendOtp()" :disabled="timer > 0 || isLoading" class="min-h-11 font-bold text-primary disabled:text-gray-400">
+                                <span x-show="timer === 0">ارسال دوباره کد</span>
+                                <span x-show="timer > 0" dir="ltr" x-text="formattedTimer"></span>
+                            </button>
+                        </div>
+                    </form>
 
-                <div x-show="step === 2" style="display: none;"
-                     x-transition:enter="transition transform ease-out duration-300 delay-100"
-                     x-transition:enter-start="-translate-x-full opacity-0"
-                     x-transition:enter-end="translate-x-0 opacity-100"
-                     x-transition:leave="transition transform ease-in duration-300 absolute w-full top-0 left-0"
-                     x-transition:leave-start="translate-x-0 opacity-100"
-                     x-transition:leave-end="translate-x-full opacity-0"
-                     class="w-full">
-                    <div class="mb-4">
-                        <label class="block text-gray-700 text-sm font-bold mb-2">کد تایید پیامک شده</label>
-                        <input type="text" x-model="otp" @keydown.enter="verifyOtp()" autocomplete="one-time-code" inputmode="numeric" maxlength="5" placeholder="- - - - -" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-center tracking-widest text-xl">
-                    </div>
-                    <button @click="verifyOtp()" :disabled="isLoading" class="w-full bg-blue-600 text-white font-bold p-4 rounded-lg hover:bg-blue-700 transition disabled:opacity-50 mb-3">
-                        <span x-show="!isLoading">تایید و ادامه</span>
-                        <span x-show="isLoading">در حال بررسی...</span>
-                    </button>
-                    <div class="flex items-center justify-between mt-4 px-2 text-sm">
-                        <button @click="sendOtp()" :disabled="timer > 0 || isLoading" class="text-blue-600 font-semibold hover:text-blue-800 transition disabled:text-gray-400 disabled:cursor-not-allowed">ارسال مجدد کد</button>
-                        <span x-show="timer > 0" class="text-gray-500 font-medium tracking-wide dir-ltr" x-text="formattedTimer"></span>
-                    </div>
-                    <button @click="step = 1; clearInterval(intervalId);" class="w-fit px-3 py-1 bg-gray-100 mx-auto mt-4 flex gap-2 items-center text-sm text-gray-500 hover:text-gray-800 transition rounded">اصلاح شماره موبایل</button>
-                </div>
-
-                <div x-show="step === 3" style="display: none;"
-                     x-transition:enter="transition transform ease-out duration-300 delay-100"
-                     x-transition:enter-start="-translate-x-full opacity-0"
-                     x-transition:enter-end="translate-x-0 opacity-100"
-                     class="w-full">
-                    <div class="space-y-4 mb-6">
-                        <div><label class="block text-gray-700 text-sm font-bold mb-1">نام و نام خانوادگی</label><input type="text" x-model="name" @keydown.enter="registerUser()" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary"></div>
-                        <div><label class="block text-gray-700 text-sm font-bold mb-1">نام کاربری انگلیسی <span class="font-normal text-gray-400">(اختیاری)</span></label><input type="text" x-model="username" @keydown.enter="registerUser()" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-left dir-ltr"></div>
-                        <div><label class="block text-gray-700 text-sm font-bold mb-1">ایمیل <span class="font-normal text-gray-400">(اختیاری)</span></label><input type="email" x-model="email" @keydown.enter="registerUser()" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-left dir-ltr"></div>
-                    </div>
-                    <button @click="registerUser()" :disabled="isLoading" class="w-full bg-green-600 text-white font-bold p-4 rounded-lg hover:bg-green-700 transition disabled:opacity-50">
-                        <span x-show="!isLoading">تکمیل ثبت‌نام</span><span x-show="isLoading">در حال ثبت...</span>
-                    </button>
-                </div>
+                    <!-- ۳. تکمیل ثبت‌نام پیامکی -->
+                    <form x-show="step === 3" @submit.prevent="registerUser()" style="display:none" class="space-y-4">
+                        <div><label for="gl-otp-name" class="<?= $label; ?>">نام و نام خانوادگی</label><input id="gl-otp-name" type="text" autocomplete="name" x-model="name" required class="<?= $input; ?>"></div>
+                        <div><label for="gl-otp-email" class="<?= $label; ?>">ایمیل <span class="font-normal text-gray-400">(اختیاری)</span></label><input id="gl-otp-email" type="email" autocomplete="email" dir="ltr" x-model="email" class="<?= $input; ?> text-left"></div>
+                        <button type="submit" :disabled="isLoading" class="<?= $btn; ?> bg-secondary hover:bg-secondary/90"><?= $spin; ?><span>ساخت حساب</span></button>
+                    </form>
                 <?php endif; ?>
 
-                <form x-show="step === 4" @submit.prevent="loginWithPassword()" <?= $otp_enabled ? 'style="display: none;"' : ''; ?>
-                     x-transition:enter="transition transform ease-out duration-300 delay-100"
-                     x-transition:enter-start="-translate-x-full opacity-0"
-                     x-transition:enter-end="translate-x-0 opacity-100"
-                     x-transition:leave="transition transform ease-in duration-300 absolute w-full top-0 left-0"
-                     x-transition:leave-start="translate-x-0 opacity-100"
-                     x-transition:leave-end="translate-x-full opacity-0"
-                     class="w-full">
-                    <div class="space-y-4 mb-6">
-                        <div><label for="gl-login-user" class="block text-gray-700 text-sm font-bold mb-1">ایمیل یا نام کاربری</label><input id="gl-login-user" name="username" type="text" autocomplete="username" required x-model="loginUsername" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-left dir-ltr"></div>
-                        <div><label for="gl-login-pass" class="block text-gray-700 text-sm font-bold mb-1">رمز عبور</label><input id="gl-login-pass" name="password" type="password" autocomplete="current-password" required x-model="loginPassword" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-left dir-ltr"><a href="<?= esc_url(wp_lostpassword_url()); ?>" class="inline-block mt-2 text-xs text-primary hover:underline">رمز عبور را فراموش کرده‌اید؟</a></div>
+                <!-- ۴. ورود با رمز -->
+                <form x-show="step === 4" @submit.prevent="loginWithPassword()" <?= $start !== 4 ? 'style="display:none"' : ''; ?> class="space-y-4" novalidate>
+                    <div>
+                        <label for="gl-login-user" class="<?= $label; ?>">موبایل، ایمیل یا نام کاربری</label>
+                        <input id="gl-login-user" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr" x-model="loginUsername" placeholder="09123456789" class="<?= $input; ?> text-left">
                     </div>
-                    <button type="submit" :disabled="isLoading" class="w-full bg-primary text-white font-bold p-4 rounded-lg hover:bg-primary/90 cursor-pointer transition disabled:opacity-50">
-                        <span x-show="!isLoading">ورود</span><span x-show="isLoading">در حال بررسی...</span>
-                    </button>
-                    <div class="mt-5 flex flex-col gap-3 text-center">
-                        <button type="button" @click="step = 5; errorMessage = ''" class="text-sm text-blue-600 hover:text-blue-800 transition font-medium">حساب کاربری ندارید؟ ثبت‌نام کنید</button>
-                        <?php if ($otp_enabled) : ?><button type="button" @click="step = 1; errorMessage = ''" class="text-sm text-gray-500 hover:text-gray-800 transition">بازگشت به ورود با پیامک</button><?php endif; ?>
+                    <div x-data="{ show: false }">
+                        <div class="mb-1.5 flex items-center justify-between">
+                            <label for="gl-login-pass" class="text-sm font-bold text-gray-700">رمز عبور</label>
+                            <a href="<?= esc_url(wp_lostpassword_url()); ?>" class="text-xs font-bold text-primary hover:text-secondary">فراموش کرده‌ام</a>
+                        </div>
+                        <div class="relative">
+                            <input id="gl-login-pass" name="password" x-ref="pass" :type="show ? 'text' : 'password'" autocomplete="current-password" dir="ltr" x-model="loginPassword" class="<?= $input; ?> pe-4 ps-12 text-left">
+                            <button type="button" @click="show = !show" :aria-label="show ? 'پنهان کردن رمز' : 'نمایش رمز'" class="absolute inset-y-0 start-0 grid w-12 place-items-center text-gray-400 hover:text-primary"><?= $eye; ?></button>
+                        </div>
                     </div>
+                    <button type="submit" :disabled="isLoading" class="<?= $btn; ?> bg-primary hover:bg-primary/90"><?= $spin; ?><span>ورود</span></button>
+                    <p class="text-center text-xs text-gray-400">تا ۳۰ روز روی این دستگاه وارد می‌مانید.</p>
+                    <?php if ($otp_enabled) : ?>
+                        <button type="button" @click="go2(1)" class="w-full min-h-11 text-sm font-bold text-gray-500 hover:text-primary">ورود با کد پیامکی</button>
+                    <?php endif; ?>
                 </form>
 
-                <form x-show="step === 5" @submit.prevent="registerWithPassword()" style="display: none;"
-                     x-transition:enter="transition transform ease-out duration-300 delay-100"
-                     x-transition:enter-start="-translate-x-full opacity-0"
-                     x-transition:enter-end="translate-x-0 opacity-100"
-                     x-transition:leave="transition transform ease-in duration-300 absolute w-full top-0 left-0"
-                     x-transition:leave-start="translate-x-0 opacity-100"
-                     x-transition:leave-end="translate-x-full opacity-0"
-                     class="w-full">
-                    <div class="space-y-4 mb-6">
-                        <div>
-                            <label for="gl-reg-name" class="block text-gray-700 text-sm font-bold mb-1">نام و نام خانوادگی</label>
-                            <input id="gl-reg-name" name="name" type="text" autocomplete="name" required x-model="name" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary">
+                <!-- ۵. ثبت‌نام -->
+                <form x-show="step === 5" @submit.prevent="registerWithPassword()" <?= $start !== 5 ? 'style="display:none"' : ''; ?> class="space-y-4" novalidate>
+                    <div>
+                        <label for="gl-reg-name" class="<?= $label; ?>">نام و نام خانوادگی</label>
+                        <input id="gl-reg-name" name="name" type="text" autocomplete="name" x-model="name" class="<?= $input; ?>">
+                    </div>
+                    <div>
+                        <label for="gl-reg-phone" class="<?= $label; ?>">شماره موبایل</label>
+                        <input id="gl-reg-phone" name="tel" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" x-model="regPhone" placeholder="09123456789" class="<?= $input; ?> text-left">
+                        <p class="mt-1 text-xs text-gray-400">برای ارسال سفارش و ورود بعدی با همین شماره.</p>
+                    </div>
+                    <div>
+                        <label for="gl-reg-email" class="<?= $label; ?>">ایمیل</label>
+                        <input id="gl-reg-email" name="email" type="email" autocomplete="email" autocapitalize="off" dir="ltr" x-model="email" placeholder="name@example.com" class="<?= $input; ?> text-left">
+                    </div>
+                    <div x-data="{ show: false }">
+                        <label for="gl-reg-pass" class="<?= $label; ?>">رمز عبور <span class="font-normal text-gray-400">(حداقل ۸ کاراکتر)</span></label>
+                        <div class="relative">
+                            <input id="gl-reg-pass" name="new-password" :type="show ? 'text' : 'password'" autocomplete="new-password" dir="ltr" x-model="regPassword" @input="evaluatePasswordStrength()" class="<?= $input; ?> pe-4 ps-12 text-left">
+                            <button type="button" @click="show = !show" :aria-label="show ? 'پنهان کردن رمز' : 'نمایش رمز'" class="absolute inset-y-0 start-0 grid w-12 place-items-center text-gray-400 hover:text-primary"><?= $eye; ?></button>
                         </div>
-                        <div>
-                            <label for="gl-reg-phone" class="block text-gray-700 text-sm font-bold mb-1">شماره موبایل</label>
-                            <input id="gl-reg-phone" name="tel" type="tel" inputmode="numeric" autocomplete="tel" required x-model="regPhone" placeholder="09123456789" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-left dir-ltr">
-                        </div>
-                        <div>
-                            <label for="gl-reg-email" class="block text-gray-700 text-sm font-bold mb-1">ایمیل</label>
-                            <input id="gl-reg-email" name="email" type="email" autocomplete="email" required x-model="email" class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-left dir-ltr">
-                        </div>
-
-                        <div>
-                            <label for="gl-reg-pass" class="block text-gray-700 text-sm font-bold mb-1">رمز عبور <span class="font-normal text-gray-400">(حداقل ۸ کاراکتر)</span></label>
-                            <input id="gl-reg-pass" name="new-password" type="password" autocomplete="new-password" minlength="8" required
-                                   x-model="regPassword"
-                                   @input="evaluatePasswordStrength()"
-                                   class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-left dir-ltr">
-
-                            <div x-show="regPassword.length > 0" x-transition class="mt-2">
-                                <div class="flex justify-between items-center mb-1 text-xs font-bold" :class="strengthTextColor">
-                                    <span x-text="strengthText"></span>
-                                </div>
-                                <div class="w-full bg-gray-200 rounded-full h-1.5 flex gap-1 overflow-hidden dir-ltr">
-                                    <div class="h-1.5 transition-all duration-300 w-1/4" :class="passwordScore >= 1 ? strengthBgColor : 'bg-transparent'"></div>
-                                    <div class="h-1.5 transition-all duration-300 w-1/4" :class="passwordScore >= 2 ? strengthBgColor : 'bg-transparent'"></div>
-                                    <div class="h-1.5 transition-all duration-300 w-1/4" :class="passwordScore >= 3 ? strengthBgColor : 'bg-transparent'"></div>
-                                    <div class="h-1.5 transition-all duration-300 w-1/4" :class="passwordScore >= 4 ? strengthBgColor : 'bg-transparent'"></div>
-                                </div>
-                                <p class="text-[11px] text-gray-500 mt-1 leading-tight">
-                                    برای امنیت بیشتر از ترکیب حروف بزرگ، کوچک، اعداد و نمادها (!@#$) استفاده کنید. حداقل ۸ کاراکتر.
-                                </p>
+                        <div x-show="regPassword.length > 0" x-cloak class="mt-2">
+                            <div class="grid grid-cols-4 gap-1" dir="ltr" aria-hidden="true">
+                                <template x-for="i in 4" :key="i"><span class="h-1.5 rounded-full transition" :class="passwordScore >= i ? strengthBgColor : 'bg-gray-200'"></span></template>
                             </div>
+                            <p class="mt-1 text-xs font-bold" :class="strengthTextColor" x-text="strengthText"></p>
                         </div>
-
                     </div>
-                    <button type="submit" :disabled="isLoading" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 transition disabled:opacity-50 mt-2">
-                        <span x-show="!isLoading">ثبت‌نام</span>
-                        <span x-show="isLoading">در حال ثبت...</span>
-                    </button>
-
-                    <div class="mt-5 flex flex-col gap-3 text-center">
-                        <button type="button" @click="step = 4; errorMessage = ''" class="text-sm text-blue-600 hover:text-blue-800 transition font-medium">قبلا ثبت‌نام کرده‌اید؟ وارد شوید</button>
-                        <?php if ($otp_enabled) : ?><button type="button" @click="step = 1; errorMessage = ''" class="text-sm text-gray-500 hover:text-gray-800 transition">بازگشت به ورود با پیامک</button><?php endif; ?>
-                    </div>
+                    <button type="submit" :disabled="isLoading" class="<?= $btn; ?> bg-secondary hover:bg-secondary/90"><?= $spin; ?><span>ساخت حساب</span></button>
                 </form>
-
             </div>
         </div>
-    </section>
 
-    <script>
-        document.addEventListener('alpine:init', () => {
-            Alpine.data('otpAuth', () => ({
-                step: <?= $otp_enabled ? 1 : 4; ?>,
-                phone: '',
-                regPhone: '',
-                otp: '',
-                name: '',
-                username: '',
-                email: '',
-                loginUsername: '',
-                loginPassword: '',
-                regPassword: '',
-                isLoading: false,
-                errorMessage: '',
-                timer: 0,
-                intervalId: null,
-                ajaxUrl: <?= wp_json_encode(admin_url('admin-ajax.php')); ?>,
+        <a href="<?= esc_url(function_exists('wc_get_page_permalink') ? wc_get_page_permalink('shop') : home_url('/')); ?>" class="mx-auto mt-5 flex min-h-11 w-fit items-center gap-1 text-sm font-bold text-gray-500 hover:text-primary">
+            بازگشت به فروشگاه
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </a>
+    </div>
+</section>
 
-                // متغیرهای قدرت رمز عبور
-                passwordScore: 0,
-                strengthText: '',
-                strengthTextColor: '',
-                strengthBgColor: '',
+<script>
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('otpAuth', () => ({
+            step: <?= (int) $start; ?>,
+            phone: '',
+            regPhone: '',
+            otp: '',
+            name: '',
+            email: '',
+            loginUsername: '',
+            loginPassword: '',
+            regPassword: '',
+            isLoading: false,
+            errorMessage: '',
+            loginHint: '',
+            fallbackUrl: '',
+            timer: 0,
+            intervalId: null,
+            ajaxUrl: <?= wp_json_encode(admin_url('admin-ajax.php')); ?>,
+            redirectTo: <?= wp_json_encode($redirect); ?>,
+            checkout: <?= $to_checkout ? 'true' : 'false'; ?>,
 
-                get formattedTimer() {
-                    const minutes = Math.floor(this.timer / 60).toString().padStart(2, '0');
-                    const seconds = (this.timer % 60).toString().padStart(2, '0');
-                    return `${minutes}:${seconds}`;
-                },
+            passwordScore: 0,
+            strengthText: '',
+            strengthTextColor: '',
+            strengthBgColor: '',
 
-                startTimer(duration) {
-                    this.timer = duration;
-                    clearInterval(this.intervalId);
-                    this.intervalId = setInterval(() => {
-                        if (this.timer > 0) {
-                            this.timer--;
-                        } else {
-                            clearInterval(this.intervalId);
-                        }
-                    }, 1000);
-                },
+            get title() {
+                return this.step === 5 || this.step === 3 ? 'ساخت حساب در گیلدا' : 'ورود به گیلدا';
+            },
+            get subtitle() {
+                if (this.step === 2) return 'کد پیامک‌شده را وارد کنید.';
+                if (this.step === 3) return 'شماره‌تان تأیید شد؛ فقط نامتان مانده.';
+                if (this.checkout) return 'برای ثبت سفارش وارد شوید؛ سبد خریدتان سر جایش می‌ماند.';
+                return this.step === 5 ? 'یک دقیقه طول می‌کشد؛ سفارش‌ها و آدرس‌ها برایتان ذخیره می‌شوند.' : 'پیگیری سفارش‌ها، آدرس‌های ذخیره‌شده و خرید سریع‌تر.';
+            },
 
-                // تابع ارزیابی قدرت رمز عبور
-                evaluatePasswordStrength() {
-                    let score = 0;
-                    let pass = this.regPassword;
+            go2(step) {
+                this.step = step;
+                this.errorMessage = '';
+                this.loginHint = '';
+                this.fallbackUrl = '';
+                const url = new URL(window.location.href);
+                if (step === 5) url.searchParams.set('register', '1'); else url.searchParams.delete('register');
+                history.replaceState(null, '', url);
+                this.$nextTick(() => {
+                    const el = this.$root.querySelector('form:not([style*="display: none"]) input');
+                    if (el && window.matchMedia('(pointer:fine)').matches) el.focus();
+                });
+            },
 
-                    if (!pass) {
-                        this.passwordScore = 0;
-                        return;
-                    }
+            fail(msg) {
+                this.errorMessage = msg;
+            },
 
-                    if (pass.length >= 8) score += 1;
-                    if (/[a-z]/.test(pass) && /[A-Z]/.test(pass)) score += 1; // ترکیب حروف بزرگ و کوچک
-                    if (/[0-9]/.test(pass)) score += 1; // داشتن عدد
-                    if (/[^A-Za-z0-9]/.test(pass)) score += 1; // کاراکتر خاص
+            get formattedTimer() {
+                const m = Math.floor(this.timer / 60).toString().padStart(2, '0');
+                const s = (this.timer % 60).toString().padStart(2, '0');
+                return `${m}:${s}`;
+            },
 
-                    this.passwordScore = score;
+            startTimer(duration) {
+                this.timer = duration;
+                clearInterval(this.intervalId);
+                this.intervalId = setInterval(() => {
+                    if (this.timer > 0) this.timer--; else clearInterval(this.intervalId);
+                }, 1000);
+            },
 
-                    if (score <= 1) {
-                        this.strengthText = 'خیلی ضعیف';
-                        this.strengthTextColor = 'text-red-600';
-                        this.strengthBgColor = 'bg-red-500';
-                    } else if (score === 2) {
-                        this.strengthText = 'متوسط';
-                        this.strengthTextColor = 'text-orange-500';
-                        this.strengthBgColor = 'bg-orange-400';
-                    } else if (score === 3) {
-                        this.strengthText = 'خوب';
-                        this.strengthTextColor = 'text-yellow-500';
-                        this.strengthBgColor = 'bg-yellow-400';
-                    } else if (score === 4) {
-                        this.strengthText = 'بسیار قوی';
-                        this.strengthTextColor = 'text-green-600';
-                        this.strengthBgColor = 'bg-green-500';
-                    }
-                },
+            evaluatePasswordStrength() {
+                const pass = this.regPassword;
+                let score = 0;
+                if (pass.length >= 8) score++;
+                if (pass.length >= 12 || (/[a-z]/.test(pass) && /[A-Z]/.test(pass))) score++;
+                if (/[0-9]/.test(pass)) score++;
+                if (/[^A-Za-z0-9]/.test(pass)) score++;
+                if (pass.length < 8) score = Math.min(score, 1);
+                this.passwordScore = score;
+                const map = [
+                    ['کوتاه است', 'text-secondary', 'bg-secondary'],
+                    ['کوتاه است', 'text-secondary', 'bg-secondary'],
+                    ['قابل قبول', 'text-amber-600', 'bg-amber-400'],
+                    ['خوب', 'text-emerald-600', 'bg-emerald-500'],
+                    ['عالی', 'text-emerald-700', 'bg-emerald-600'],
+                ];
+                [this.strengthText, this.strengthTextColor, this.strengthBgColor] = map[score];
+            },
 
-                redirectTo: <?= wp_json_encode(wp_validate_redirect(isset($_GET['redirect_to']) ? wp_unslash($_GET['redirect_to']) : '', function_exists('wc_get_page_permalink') ? wc_get_page_permalink('myaccount') : home_url('/'))); ?>,
+            // ارقام فارسی/عربی کیبورد موبایل → انگلیسی
+            en(v) {
+                return String(v || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, '');
+            },
+            mobile(v) {
+                let p = this.en(v).replace(/[-+()]/g, '');
+                if (/^98\d{10}$/.test(p)) p = '0' + p.slice(2);
+                if (/^9\d{9}$/.test(p)) p = '0' + p;
+                return p;
+            },
 
-                // ارقام فارسی/عربی کیبورد موبایل → انگلیسی
-                en(v) {
-                    return String(v || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, '');
-                },
+            go(url) {
+                window.location.href = url || this.redirectTo;
+            },
 
-                go() {
-                    window.location.href = this.redirectTo;
-                },
-
-                 async sendRequest(action, data) {
-                    this.isLoading = true;
-                    this.errorMessage = '';
-                    const formData = new FormData();
-                    formData.append('action', action);
-                    if (typeof jsData !== 'undefined' && jsData.nonce) {
-                        formData.append('security', jsData.nonce);
-                    }
-                    for (const key in data) formData.append(key, data[key]);
-
-                    try {
-                        const response = await fetch(this.ajaxUrl, { method: 'POST', body: formData, credentials: 'same-origin' });
-                        const text = await response.text();
+            async sendRequest(action, data) {
+                this.isLoading = true;
+                this.errorMessage = '';
+                this.loginHint = '';
+                this.fallbackUrl = '';
+                const formData = new FormData();
+                formData.append('action', action);
+                if (typeof jsData !== 'undefined' && jsData.nonce) formData.append('security', jsData.nonce);
+                for (const key in data) formData.append(key, data[key]);
+                try {
+                    const response = await fetch(this.ajaxUrl, { method: 'POST', body: formData, credentials: 'same-origin' });
+                    const text = await response.text();
+                    let result = null;
+                    try { result = JSON.parse(text); } catch (e) {}
+                    if (!result || typeof result !== 'object') {
+                        // nonce منقضی (پاسخ -1) یا خطای سرور
                         this.isLoading = false;
-                        let result;
-                        try { result = JSON.parse(text); } catch (e) { result = null; }
-                        if (!result || typeof result !== 'object') {
-                            // nonce منقضی (پاسخ -1) یا خطای سرور
-                            this.errorMessage = response.status === 403 ? 'نشست صفحه منقضی شده؛ صفحه را یک‌بار تازه کنید.' : 'خطای ارتباط با سرور';
-                            return { success: false, data: { message: this.errorMessage } };
-                        }
-                        result.data = result.data || {};
-                        return result;
-                    } catch (error) {
-                        this.isLoading = false;
-                        this.errorMessage = 'خطای ارتباط با سرور';
-                        return { success: false };
+                        return { success: false, data: { message: response.status === 403 ? 'صفحه مدتی باز مانده بود؛ یک‌بار تازه‌اش کنید و دوباره امتحان کنید.' : 'ارتباط با سرور برقرار نشد؛ دوباره امتحان کنید.' } };
                     }
-                },
-
-                async sendOtp() {
-                    this.phone = this.en(this.phone);
-                    if (!this.phone.match(/^09\d{9}$/)) {
-                        this.errorMessage = 'شماره موبایل نامعتبر است.';
-                        return;
-                    }
-                    const res = await this.sendRequest('kavenegar_send_otp', { phone: this.phone });
-                    if (res.success) {
-                        this.step = 2;
-                        this.otp = '';
-                        const countdown = (res.data && res.data.timer) ? parseInt(res.data.timer) : 60;
-                        this.startTimer(countdown);
-                    } else {
-                        this.errorMessage = res.data.message || 'خطا در ارسال کد';
-                    }
-                },
-
-                async verifyOtp() {
-                    this.otp = this.en(this.otp);
-                    if (this.otp.length < 5) return;
-                    const res = await this.sendRequest('kavenegar_verify_otp', { phone: this.phone, otp: this.otp });
-                    if (res.success) {
-                        clearInterval(this.intervalId);
-                        if (res.data.action === 'logged_in') {
-                            this.go();
-                        } else if (res.data.action === 'needs_registration') {
-                            this.step = 3;
-                        }
-                    } else {
-                        this.errorMessage = res.data.message || 'کد وارد شده اشتباه است';
-                    }
-                },
-
-                async registerUser() {
-                    if (!this.name) {
-                        this.errorMessage = 'لطفا نام خود را وارد کنید.';
-                        return;
-                    }
-                    const res = await this.sendRequest('kavenegar_register_user', {
-                        phone: this.phone,
-                        otp: this.otp,
-                        name: this.name,
-                        username: this.username,
-                        email: this.email
-                    });
-                    if (res.success) {
-                        this.go();
-                    } else {
-                        this.errorMessage = res.data.message || 'خطا در ثبت‌نام';
-                    }
-                },
-
-                async loginWithPassword() {
-                    if (!this.loginUsername || !this.loginPassword) {
-                        this.errorMessage = 'لطفا نام کاربری و رمز عبور را وارد کنید.';
-                        return;
-                    }
-                    const res = await this.sendRequest('classic_login', {
-                        username: this.loginUsername,
-                        password: this.loginPassword
-                    });
-                    if (res.success) {
-                        this.go();
-                    } else {
-                        this.errorMessage = res.data.message || 'اطلاعات ورود اشتباه است.';
-                    }
-                },
-
-                async registerWithPassword() {
-                    if (!this.name || !this.email || !this.regPassword || !this.regPhone) {
-                        this.errorMessage = 'لطفا تمام فیلدها را پر کنید.';
-                        return;
-                    }
-
-                    this.regPhone = this.en(this.regPhone);
-                    if (!this.regPhone.match(/^09\d{9}$/)) {
-                        this.errorMessage = 'شماره موبایل نامعتبر است.';
-                        return;
-                    }
-
-                    if (this.regPassword.length < 8) {
-                        this.errorMessage = 'رمز عبور باید حداقل ۸ کاراکتر باشد.';
-                        return;
-                    }
-
-                    const res = await this.sendRequest('classic_register', {
-                        name: this.name,
-                        username: this.username,
-                        email: this.email,
-                        password: this.regPassword,
-                        phone: this.regPhone // نام متغیر در سمت چپ باید phone باشد
-                    });
-
-                    if (res.success) {
-                        this.go();
-                    } else {
-                        this.errorMessage = res.data.message || 'خطا در ثبت‌نام.';
-                    }
+                    result.data = result.data || {};
+                    if (!result.success) this.isLoading = false; // موفق: تا رفتن به صفحه بعد در حالت بارگذاری بماند
+                    return result;
+                } catch (error) {
+                    this.isLoading = false;
+                    return { success: false, data: { message: 'اینترنت قطع است یا سرور پاسخ نداد؛ دوباره امتحان کنید.' } };
                 }
-            }))
-        })
-    </script>
+            },
+
+            async sendOtp() {
+                this.phone = this.mobile(this.phone);
+                if (!/^09\d{9}$/.test(this.phone)) return this.fail('شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.');
+                const res = await this.sendRequest('kavenegar_send_otp', { phone: this.phone });
+                this.isLoading = false;
+                if (!res.success) return this.fail(res.data.message || 'ارسال کد انجام نشد.');
+                this.step = 2;
+                this.otp = '';
+                this.startTimer(parseInt(res.data.timer || 60, 10));
+                this.$nextTick(() => this.$refs.otp && this.$refs.otp.focus());
+            },
+
+            async verifyOtp() {
+                this.otp = this.en(this.otp);
+                if (this.otp.length < 5 || this.isLoading) return;
+                const res = await this.sendRequest('kavenegar_verify_otp', { phone: this.phone, otp: this.otp });
+                if (!res.success) return this.fail(res.data.message || 'کد درست نیست.');
+                clearInterval(this.intervalId);
+                if (res.data.action === 'logged_in') return this.go();
+                this.isLoading = false;
+                this.step = 3;
+            },
+
+            async registerUser() {
+                if (!this.name.trim()) return this.fail('نام و نام خانوادگی را وارد کنید.');
+                const res = await this.sendRequest('kavenegar_register_user', { phone: this.phone, otp: this.otp, name: this.name, email: this.email });
+                if (res.success) return this.go();
+                this.fail(res.data.message || 'ساخت حساب انجام نشد.');
+            },
+
+            async loginWithPassword() {
+                const user = this.loginUsername.trim();
+                if (!user || !this.loginPassword) return this.fail('موبایل یا ایمیل و رمز عبور را وارد کنید.');
+                const m = this.mobile(user);
+                const res = await this.sendRequest('classic_login', { username: /^09\d{9}$/.test(m) ? m : user, password: this.loginPassword, redirect_to: this.redirectTo });
+                if (res.success) return this.go();
+                this.fallbackUrl = res.data.fallback || '';
+                this.fail(res.data.message || 'ورود انجام نشد.');
+            },
+
+            async registerWithPassword() {
+                this.regPhone = this.mobile(this.regPhone);
+                if (!this.name.trim()) return this.fail('نام و نام خانوادگی را وارد کنید.');
+                if (!/^09\d{9}$/.test(this.regPhone)) return this.fail('شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.');
+                if (!/^\S+@\S+\.\S+$/.test(this.email.trim())) return this.fail('ایمیل را درست وارد کنید؛ مثل name@example.com');
+                if (this.regPassword.length < 8) return this.fail('رمز عبور باید دست‌کم ۸ کاراکتر باشد.');
+                const res = await this.sendRequest('classic_register', { name: this.name, email: this.email.trim(), password: this.regPassword, phone: this.regPhone });
+                if (res.success) return this.go();
+                this.loginHint = res.data.login || '';
+                this.fail(res.data.message || 'ساخت حساب انجام نشد.');
+            }
+        }));
+    });
+</script>
 <?php
 get_footer();
-?>

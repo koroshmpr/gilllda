@@ -65,7 +65,8 @@ if ($category):
                      data-perpage="<?= $perPage; ?>"
                      data-laptop="<?= $lapTop; ?>"
                      data-tablet="<?= $tablet; ?>"
-                     data-mobile="<?= $mobile; ?>">
+                     data-mobile="<?= $mobile; ?>"
+                     data-wide="<?= esc_attr($args['widePerPage'] ?? $perPage); ?>">
 
                     <div class="swiper-wrapper items-center">
                         <?php

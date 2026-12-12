@@ -119,7 +119,8 @@ if ($woo_active && $show):
                  data-perpage="<?= esc_attr($perPage); ?>"
                  data-laptop="<?= esc_attr($lapTop); ?>"
                  data-tablet="<?= esc_attr($tablet); ?>"
-                 data-mobile="<?= esc_attr($mobile); ?>">
+                 data-mobile="<?= esc_attr($mobile); ?>"
+                 data-wide="<?= esc_attr($args['widePerPage'] ?? $perPage); ?>">
 
                 <div class="swiper-wrapper items-center lg:bg-primary ">
                     <?php while ($amazing_query->have_posts()) : $amazing_query->the_post(); ?>

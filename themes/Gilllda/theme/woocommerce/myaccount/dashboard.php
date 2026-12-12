@@ -27,6 +27,7 @@ $gl_user    = isset( $current_user ) && $current_user instanceof WP_User ? $curr
 $gl_stats   = gl_acc_customer_stats( $gl_uid );
 $gl_profile = gl_acc_profile_status( $gl_uid );
 $gl_support = gl_acc_support();
+$gl_is_manager = current_user_can( 'manage_woocommerce' );
 $gl_shop    = apply_filters( 'woocommerce_return_to_shop_redirect', wc_get_page_permalink( 'shop' ) ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment
 
 // Featured order: newest in-progress order, otherwise the newest order.
@@ -127,6 +128,14 @@ $gl_kpis = array(
 		</p>
 	</section>
 
+	<?php
+	// Admin: store overview (sales, orders to handle, visits) — inc/account/store-panel.php
+	if ( function_exists( 'gl_store_panel' ) ) {
+		gl_store_panel();
+	}
+	?>
+
+	<?php if ( ! $gl_is_manager ) : // customer blocks; a store manager sees the store panel instead ?>
 	<!-- KPIs -->
 	<section class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="خلاصهٔ حساب">
 		<?php foreach ( $gl_kpis as $gl_i => $gl_kpi ) : ?>
@@ -216,6 +225,7 @@ $gl_kpis = array(
 			</a>
 		</section>
 	<?php endif; ?>
+	<?php endif; // ! $gl_is_manager ?>
 
 	<!-- Quick actions -->
 	<section aria-labelledby="gl-dash-quick">
@@ -241,7 +251,7 @@ $gl_kpis = array(
 				<a href="<?php echo esc_url( $gl_q['url'], array( 'http', 'https', 'tel' ) ); ?>"<?php echo ! empty( $gl_q['external'] ) ? ' target="_blank" rel="noopener"' : ''; ?>
 					data-reveal style="--d:<?php echo (int) $gl_i; ?>"
 					class="group relative flex min-h-[4.5rem] items-center gap-3 rounded-3xl border border-gray-100 bg-white p-3 shadow-[0_8px_30px_-16px_rgba(16,37,66,0.18)] transition hover:-translate-y-0.5 hover:border-primary/20 sm:p-4"
-					<?php if ( ! empty( $gl_q['compare'] ) ) : ?>x-data="{ n: 0 }" x-init="try { n = (JSON.parse(localStorage.getItem('compare_products') || '[]') || []).length } catch (e) {}"<?php endif; ?>>
+					<?php if ( ! empty( $gl_q['compare'] ) ) : ?>x-data="{ n: 0, init() { try { this.n = (JSON.parse(localStorage.getItem('compare_products') || '[]') || []).length; } catch (e) {} } }"<?php endif; ?>>
 					<span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-gray-50 text-primary transition group-hover:bg-primary group-hover:text-white"><?php echo gl_acc_icon( $gl_q['icon'], 'size-5' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 					<span class="min-w-0 flex-1 text-sm font-bold leading-6 text-gray-700"><?php echo esc_html( $gl_q['label'] ); ?></span>
 					<?php if ( ! empty( $gl_q['compare'] ) ) : ?>
@@ -274,14 +284,6 @@ $gl_kpis = array(
 		</section>
 	<?php endif; ?>
 
-	<?php if ( current_user_can( 'edit_shop_orders' ) ) : ?>
-		<?php
-		$gl_hpos = class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' ) && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
-		?>
-		<a href="<?php echo esc_url( admin_url( $gl_hpos ? 'admin.php?page=wc-orders' : 'edit.php?post_type=shop_order' ) ); ?>" class="flex min-h-11 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-5 text-sm font-bold text-gray-600 transition hover:border-primary hover:text-primary">
-			<?php echo gl_acc_icon( 'dashboard', 'size-4' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>مدیریت سفارش‌های فروشگاه
-		</a>
-	<?php endif; ?>
 
 	<?php gl_acc_help_card(); ?>
 </div>

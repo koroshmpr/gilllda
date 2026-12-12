@@ -12,6 +12,8 @@
 defined( 'ABSPATH' ) || exit;
 
 require __DIR__ . '/order-progress.php';
+require __DIR__ . '/visits.php';
+require __DIR__ . '/store-panel.php';
 
 /* -------------------------------------------------------------------------
  * Assets
@@ -105,14 +107,15 @@ function gl_acc_date( $date, $with_time = false, $with_year = true ) {
 	if ( ! $date ) {
 		return '';
 	}
-	$ts = $date instanceof WC_DateTime ? $date->getOffsetTimestamp() : (int) $date;
+	// Real (UTC) timestamp: shamsi_date() and wp_date() apply the site timezone themselves.
+	$ts = $date instanceof WC_DateTime ? $date->getTimestamp() : (int) $date;
 	if ( function_exists( 'shamsi_date' ) ) {
-		$out = ltrim( shamsi_date( $with_year ? 'd F Y' : 'd F', $ts ), '0' );
+		$out = shamsi_date( $with_year ? 'j F Y' : 'j F', $ts );
 	} else {
-		$out = date_i18n( $with_year ? 'j F Y' : 'j F', $ts );
+		$out = wp_date( $with_year ? 'j F Y' : 'j F', $ts );
 	}
 	if ( $with_time ) {
-		$out .= '، ساعت ' . gmdate( 'H:i', $ts );
+		$out .= '، ساعت ' . wp_date( 'H:i', $ts );
 	}
 	return gl_acc_num( $out );
 }
