@@ -291,17 +291,31 @@ while (have_posts()) :
                         </div>
                     <?php endif; ?>
 
-                    <?php if ($products) : ?>
-                        <div class="shrink-0 rounded-3xl border border-gray-200 bg-white p-4">
-                            <p class="mb-3 flex items-center gap-2 text-sm font-black text-gray-900">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-secondary" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
-                                محصولات این مقاله
-                            </p>
-                            <div class="grid gap-2.5">
-                                <?php foreach (array_slice($products, 0, 3) as $prod) :
-                                    get_template_part('template-parts/blog/single/side-product', null, ['product' => $prod]);
-                                endforeach; ?>
+                    <?php if ($products) :
+                        $side = array_slice($products, 0, 3);
+                        $n    = count($side); ?>
+                        <!-- The post's related products (dashboard field «محصولات مرتبط»): one banner each;
+                             several → swipeable (CSS scroll-snap) with dots. -->
+                        <div class="shrink-0" aria-label="محصولات این مقاله"
+                             <?php if ($n > 1) : ?>x-data="{ i: 0 }"<?php endif; ?>>
+                            <div class="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                 <?php if ($n > 1) : ?>x-ref="track" @scroll.debounce.80ms="i = Math.round(Math.abs($el.scrollLeft) / $el.clientWidth)"<?php endif; ?>>
+                                <?php foreach ($side as $prod) : ?>
+                                    <div class="w-full shrink-0 snap-center">
+                                        <?php get_template_part('template-parts/blog/single/side-product', null, ['product' => $prod]); ?>
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
+                            <?php if ($n > 1) : ?>
+                                <div class="mt-2.5 flex justify-center gap-1.5">
+                                    <?php for ($d = 0; $d < $n; $d++) : ?>
+                                        <button type="button" class="flex min-h-6 items-center px-0.5" aria-label="محصول <?= esc_attr(gl_fa_num($d + 1)); ?>"
+                                                @click="$refs.track.children[<?= $d; ?>].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })">
+                                            <span class="block h-1.5 rounded-full transition-all duration-300" :class="i === <?= $d; ?> ? 'w-5 bg-secondary' : 'w-1.5 bg-gray-300'"></span>
+                                        </button>
+                                    <?php endfor; ?>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
                 </div>
