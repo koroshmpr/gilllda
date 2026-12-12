@@ -379,6 +379,64 @@ add_action(
 	}
 );
 
+/** Is the Bale mirror still wiping/sending? */
+function gl_ch_mirror_busy() {
+	$p = gl_ch_mirror_state()['phase'] ?? '';
+	return in_array( $p, array( 'wipe', 'send' ), true );
+}
+
+/**
+ * One-time store fill: published, in-stock products that never reached the Telegram store channel go out
+ * through the normal queue (Telegram + Bale together), oldest first, «gap» minutes apart.
+ * Products already posted by hand (mirror/manual.json) are skipped. Runs after the Bale mirror, or right away
+ * when there is no Bale bot (the mirror copies them to Bale later).
+ */
+function gl_ch_store_fill() {
+	if ( get_option( 'gl_ch_store_fill_v1' ) || gl_ch_mirror_busy() ) {
+		return;
+	}
+	if ( gl_ch_bot_ready( 'bale' ) && empty( gl_ch_mirror_state()['phase'] ) ) {
+		return; // the mirror starts first
+	}
+	$tg = null;
+	foreach ( gl_ch_active_channels( 'product' ) as $c ) {
+		if ( 'telegram' === $c['net'] ) {
+			$tg = $c;
+			break;
+		}
+	}
+	if ( ! $tg ) {
+		return;
+	}
+	$manual = array_unique( array_column( gl_ch_bale_manual(), 'product' ) );
+	$ids    = get_posts(
+		array(
+			'post_type'      => 'product',
+			'post_status'    => 'publish',
+			'posts_per_page' => 200,
+			'orderby'        => 'date',
+			'order'          => 'ASC',
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$queued = array();
+	foreach ( $ids as $id ) {
+		$p   = wc_get_product( $id );
+		$log = get_post_meta( $id, '_gl_ch_log', true );
+		if ( ! $p || ! $p->is_in_stock() || in_array( get_post_field( 'post_name', $id ), $manual, true ) || gl_ch_blocked_reason( $id ) || get_post_meta( $id, '_gl_ch_skip', true ) ) {
+			continue;
+		}
+		if ( ( is_array( $log ) && ! empty( $log[ $tg['id'] ]['ok'] ) ) || gl_ch_legacy_sent( $id, $tg ) ) {
+			continue; // already in Telegram
+		}
+		gl_ch_queue( $id, 1 );
+		$queued[] = $id;
+	}
+	update_option( 'gl_ch_store_fill_v1', array( 't' => time(), 'ids' => $queued ), false );
+}
+add_action( 'init', 'gl_ch_store_fill', 40 );
+
 /* Old one-time catch-up events (previous version): handled by the mirror now. */
 add_action( 'gl_ch_bale_one', '__return_null', 10, 2 );
 

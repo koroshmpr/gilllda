@@ -584,6 +584,9 @@ function gl_ch_drip_next() {
 
 /** Every 15 minutes: send one queued item when the window, the spacing and the daily cap allow it. */
 function gl_ch_drip_tick() {
+	if ( function_exists( 'gl_ch_mirror_busy' ) && gl_ch_mirror_busy() ) {
+		return; // the Bale mirror sends first, so both channels keep Telegram's order
+	}
 	$s = gl_ch_settings( true );
 	if ( ! $s['drip_on'] || ! gl_ch_active_channels() || ! gl_ch_in_window( time() ) ) {
 		return;
