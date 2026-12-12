@@ -41,6 +41,12 @@
 .glt--card .glt-u b { min-width: 0; height: auto; padding: 1px 4px; font-size: 12px; background: rgba(255, 255, 255, .14); color: #fff; border-radius: 6px; }
 .glt--card .glt-u small { display: none; }
 @media (max-width: 420px) { .glt--card .glt-l-on { display: none; } }
+/* never two lines: label shrinks with an ellipsis, then hides when the pill is narrow (clock + % always whole) */
+.glt--card { container-type: inline-size; flex-wrap: nowrap; }
+.glt--card .glt-label { flex: 1 1 auto; overflow: hidden; }
+.glt--card .glt-l-on, .glt--card .glt-l-soon { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.glt--card .glt-pct, .glt--card .glt-clock, .glt--card .glt-u b { flex: none; white-space: nowrap; }
+@container (max-width: 250px) { .glt--card .glt-l-on { display: none; } }
 /* card before the window opens: light chip, so it never reads as an active discount */
 .glt--card[data-state="soon"] { background: rgba(255, 255, 255, .94); color: var(--glp-navy); box-shadow: 0 8px 20px -10px rgba(16, 37, 66, .35), inset 0 0 0 1px rgba(16, 37, 66, .08); }
 .glt--card[data-state="soon"] .glt-ic { color: var(--glp-red); }
