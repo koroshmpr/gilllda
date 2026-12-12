@@ -7,8 +7,8 @@
  * the item: nothing is sent, the reason is stored in _gl_ch_held, admins get a notice (and a message in the preview
  * chats), and the item is queued again automatically as soon as it is saved — no back-and-forth.
  *
- * Checks: photo present and readable, ≥ 350 px on the short side, not blank, no dark frame (the old «black
- * background» bug); title present; product price > 0; caption tags balanced.
+ * Checks: photo present and readable, ≥ 350 px on the short side, not blank; title present; product price > 0;
+ * caption tags balanced. (Transparent cut-outs are flattened onto white, so the «black background» bug cannot recur.)
  *
  * @package bluebox
  */
@@ -110,9 +110,9 @@ function gl_ch_preflight( $post_id ) {
 			}
 			if ( $spread < 4 ) {
 				$errors[] = 'عکس ' . $name . ' خالی/یک‌رنگ است.';
-			} elseif ( $dark > 0.6 ) {
-				$errors[] = 'دور عکس ' . $name . ' سیاه است (پس‌زمینه شفاف یا قاب تیره).';
 			}
+			// A dark frame is not blocking: real photos (night scenes) can have dark edges, and transparent
+			// cut-outs are always flattened onto white in gl_ch_photo_file(), so the old black-background bug cannot recur.
 		}
 	}
 

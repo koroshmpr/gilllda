@@ -315,15 +315,18 @@ add_action(
 			gl_ch_mirror_next_tick( max( 60, gl_ch_window_slot( time() ) - time() ) );
 			return;
 		}
-		$job = array_shift( $s['jobs'] );
+		$s['last'] = time();
+		$job       = array_shift( $s['jobs'] );
 		if ( $job ) {
 			list( , $kind, $ref, $cid ) = $job;
 			$c = gl_ch_channel( $cid );
 			if ( $c ) {
 				if ( 'post' === $kind ) {
-					$log = gl_ch_dispatch( $ref, $cid );
-					$ok  = ! empty( $log[ $cid ]['ok'] );
-					$msg = $log[ $cid ]['msg'] ?? '';
+					$log  = gl_ch_dispatch( $ref, $cid );
+					$ok   = ! empty( $log[ $cid ]['ok'] );
+					$held = get_post_meta( $ref, '_gl_ch_held', true );
+					$msg  = $log[ $cid ]['msg'] ?? ( $held ? 'نگه داشته شد: ' . implode( '؛ ', (array) $held['why'] ) : 'ارسال نشد' );
+					$msg  = get_the_title( $ref ) . ' — ' . $msg;
 				} else {
 					$m = gl_ch_bale_manual()[ $ref ] ?? null;
 					if ( ! $m ) {
@@ -501,7 +504,13 @@ add_action(
 		if ( 'wipe' === $s['phase'] ) {
 			echo '<div class="notice notice-info"><p><strong>همسان‌سازی بله:</strong> در حال پاک کردن پست‌های قبلی کانال‌های بله…</p></div>';
 		} elseif ( 'send' === $s['phase'] ) {
-			echo '<div class="notice notice-info"><p><strong>همسان‌سازی بله:</strong> ' . esc_html( $fa( $s['sent'] ) . ' از ' . $fa( $s['total'] ?? 0 ) ) . ' پست منتشر شد (هر ۲ دقیقه یکی، به ترتیب تلگرام).</p></div>';
+			$fail = (array) ( $s['failed'] ?? array() );
+			$next = wp_next_scheduled( 'gl_ch_mirror_tick' );
+			$hm   = static fn( $t ) => $t ? $fa( wp_date( 'H:i', $t ) ) : '—';
+			echo '<div class="notice ' . ( $fail ? 'notice-warning' : 'notice-info' ) . '"><p><strong>همسان‌سازی بله:</strong> ' . esc_html( $fa( $s['sent'] ) . ' از ' . $fa( $s['total'] ?? 0 ) ) . ' پست منتشر شد (هر ۲ دقیقه یکی، به ترتیب تلگرام، ساعت ' . esc_html( $fa( gl_ch_settings()['win_start'] ) . ' تا ' . $fa( gl_ch_settings()['win_end'] ) ) . ').'
+				. ' آخرین تلاش: ' . esc_html( $hm( $s['last'] ?? 0 ) ) . ' · ارسال بعدی: ' . esc_html( $hm( $next ) )
+				. ( $fail ? '<br><strong>' . esc_html( $fa( count( $fail ) ) ) . ' ارسال ناموفق.</strong> آخرین خطا: ' . esc_html( mb_substr( (string) end( $fail )[2], 0, 200 ) ) : '' )
+				. '</p></div>';
 		} elseif ( 'done' === $s['phase'] && ( time() - (int) ( $s['ended'] ?? 0 ) ) < 3 * DAY_IN_SECONDS ) {
 			$fail = (array) ( $s['failed'] ?? array() );
 			$cls  = $fail ? 'notice-warning' : 'notice-success';

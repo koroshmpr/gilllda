@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 add_action(
 	'admin_menu',
 	static function () {
-		add_menu_page( 'بازاریابی گیلدا', 'بازاریابی', 'manage_options', GL_MARKETING_MENU, 'gl_ch_settings_page', 'dashicons-megaphone', 56 );
+		add_menu_page( 'بازاریابی گیلدا', 'بازاریابی گیلدا', 'manage_options', GL_MARKETING_MENU, 'gl_ch_settings_page', 'dashicons-megaphone', 56 );
 		add_submenu_page( GL_MARKETING_MENU, 'انتشار در کانال‌های تلگرام و بله', 'انتشار در کانال‌ها', 'manage_options', GL_CH_PAGE, 'gl_ch_settings_page' );
 	},
 	9
