@@ -4,7 +4,7 @@
  *
  * 1. Each Telegram channel in gl_ch_bale_pairs() gets a Bale row with the same content types (once, no duplicates).
  *    From then on every new item and every drip item goes to both networks.
- * 2. One-time «mirror» (option gl_ch_bale_mirror_v3), started automatically as soon as a Bale bot token exists:
+ * 2. One-time «mirror» (option gl_ch_bale_mirror_v4), started automatically as soon as a Bale bot token exists:
  *    a) wipe: every message the bot can reach in the Bale channels is deleted (logged message ids, then every id
  *       below a fresh probe message, newest first, 30 per minute);
  *    b) send: the clean set of what Telegram shows, in Telegram order, one item every 2 minutes inside the
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const GL_CH_MIRROR_OPT = 'gl_ch_bale_mirror_v3'; // v3: again after the store re-post with white-background photos
+const GL_CH_MIRROR_OPT = 'gl_ch_bale_mirror_v4'; // v4: again with Bale formatting (no raw HTML tags) and the store bot now admin
 
 /** Telegram chat → [Bale chat, name]. */
 function gl_ch_bale_pairs() {

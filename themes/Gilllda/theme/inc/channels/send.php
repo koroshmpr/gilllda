@@ -137,6 +137,10 @@ function gl_ch_send_to( $post_id, $net, $chat ) {
 		return array( false, 'توکن ربات ' . gl_ch_networks()[ $net ] . ' وارد نشده است.', 0 );
 	}
 	$m     = gl_ch_compose( $post_id, $net );
+	$bale  = 'bale' === $net;
+	if ( $bale ) {
+		$m['html'] = gl_ch_bale_markup( $m['html'] ); // Bale shows HTML tags as text; it formats *bold* and [text](url) itself
+	}
 	$notes = array();
 	$r     = null;
 	$temps = array();
@@ -157,8 +161,10 @@ function gl_ch_send_to( $post_id, $net, $chat ) {
 		foreach ( $files as $i => $path ) {
 			$item = array( 'type' => 'photo', 'media' => 'attach://photo' . $i );
 			if ( 0 === $i ) {
-				$item['caption']    = $m['html'];
-				$item['parse_mode'] = 'HTML';
+				$item['caption'] = $m['html'];
+				if ( ! $bale ) {
+					$item['parse_mode'] = 'HTML';
+				}
 			}
 			$media[]                   = $item;
 			$upload[ 'photo' . $i ] = $path;
@@ -183,6 +189,9 @@ function gl_ch_send_to( $post_id, $net, $chat ) {
 			'parse_mode'   => 'HTML',
 			'reply_markup' => $m['buttons'] ? array( 'inline_keyboard' => $m['buttons'] ) : '',
 		);
+		if ( $bale ) {
+			unset( $fields['parse_mode'] );
+		}
 		$r = gl_ch_multipart( $net, 'sendPhoto', $fields, array( 'photo' => $files[0] ) );
 		if ( ! $r[0] && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
 			unset( $fields['reply_markup'] );
@@ -212,6 +221,9 @@ function gl_ch_send_to( $post_id, $net, $chat ) {
 			'parse_mode'               => 'HTML',
 			'disable_web_page_preview' => false,
 		);
+		if ( $bale ) {
+			unset( $params['parse_mode'] );
+		}
 		if ( $m['buttons'] ) {
 			$params['reply_markup'] = array( 'inline_keyboard' => $m['buttons'] );
 		}
@@ -235,6 +247,19 @@ function gl_ch_send_to( $post_id, $net, $chat ) {
 		$msg .= ' — ' . implode( '؛ ', $notes );
 	}
 	return array( (bool) $r[0], $msg, gl_ch_mid( $r ) );
+}
+
+/** Telegram HTML caption → Bale text: <b>x</b> → *x*, <a href="u">t</a> → [t](u), other tags dropped, entities decoded. */
+function gl_ch_bale_markup( $html ) {
+	$t = preg_replace_callback(
+		'#<a href="([^"]+)">(.*?)</a>#s',
+		function ( $m ) {
+			return '[' . str_replace( array( '[', ']' ), '', wp_strip_all_tags( $m[2] ) ) . '](' . html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' ) . ')';
+		},
+		$html
+	);
+	$t = preg_replace( '#</?(?:b|strong)>#', '*', $t );
+	return trim( html_entity_decode( wp_strip_all_tags( $t ), ENT_QUOTES, 'UTF-8' ) );
 }
 
 /** Plain text message to a chat (admin notifications, tests). */
