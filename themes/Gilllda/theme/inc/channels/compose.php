@@ -234,6 +234,45 @@ function gl_ch_photo_source( $att_id ) {
 }
 
 /**
+ * PNG (maybe transparent) → JPEG on a white background. GD first, Imagick as fallback.
+ *
+ * @return string|null JPEG path.
+ */
+function gl_ch_flatten_white( $png, $jpg ) {
+	if ( function_exists( 'imagecreatefrompng' ) ) {
+		$im = @imagecreatefrompng( $png ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		if ( $im ) {
+			$w   = imagesx( $im );
+			$h   = imagesy( $im );
+			$out = imagecreatetruecolor( $w, $h );
+			imagefill( $out, 0, 0, imagecolorallocate( $out, 255, 255, 255 ) );
+			imagealphablending( $out, true );
+			imagecopy( $out, $im, 0, 0, 0, 0, $w, $h );
+			$ok = imagejpeg( $out, $jpg, 85 );
+			imagedestroy( $im );
+			imagedestroy( $out );
+			if ( $ok && file_exists( $jpg ) ) {
+				return $jpg;
+			}
+		}
+	}
+	if ( class_exists( 'Imagick' ) ) {
+		try {
+			$i = new Imagick( $png );
+			$i->setImageBackgroundColor( 'white' );
+			$i = $i->mergeImageLayers( Imagick::LAYERMETHOD_FLATTEN );
+			$i->setImageFormat( 'jpeg' );
+			$i->setImageCompressionQuality( 85 );
+			$i->writeImage( $jpg );
+			return file_exists( $jpg ) ? $jpg : null;
+		} catch ( Exception $e ) {
+			return null;
+		}
+	}
+	return null;
+}
+
+/**
  * A JPEG copy (≤ 1280 px) of an attachment for upload. Caller deletes the file when 'temp' is true.
  *
  * @return array{path:string,temp:bool}|null
@@ -247,8 +286,17 @@ function gl_ch_photo_file( $att_id ) {
 	if ( ! is_wp_error( $ed ) ) {
 		$ed->resize( 1280, 1280, false );
 		$ed->set_quality( 82 );
-		$tmp   = trailingslashit( get_temp_dir() ) . 'gl-ch-' . (int) $att_id . '-' . wp_generate_password( 6, false, false ) . '.jpg';
-		$saved = $ed->save( $tmp, 'image/jpeg' );
+		$base = trailingslashit( get_temp_dir() ) . 'gl-ch-' . (int) $att_id . '-' . wp_generate_password( 6, false, false );
+		// Transparent product cut-outs (WebP/PNG) turn black as JPEG: resize to PNG, then flatten onto white.
+		$png = $ed->save( $base . '.png', 'image/png' );
+		if ( ! is_wp_error( $png ) && ! empty( $png['path'] ) && file_exists( $png['path'] ) ) {
+			$jpg = gl_ch_flatten_white( $png['path'], $base . '.jpg' );
+			wp_delete_file( $png['path'] );
+			if ( $jpg ) {
+				return array( 'path' => $jpg, 'temp' => true );
+			}
+		}
+		$saved = $ed->save( $base . '.jpg', 'image/jpeg' );
 		if ( ! is_wp_error( $saved ) && ! empty( $saved['path'] ) && file_exists( $saved['path'] ) ) {
 			return array( 'path' => $saved['path'], 'temp' => true );
 		}

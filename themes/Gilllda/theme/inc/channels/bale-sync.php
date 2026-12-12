@@ -4,7 +4,7 @@
  *
  * 1. Each Telegram channel in gl_ch_bale_pairs() gets a Bale row with the same content types (once, no duplicates).
  *    From then on every new item and every drip item goes to both networks.
- * 2. One-time «mirror» (option gl_ch_bale_mirror_v1), started automatically as soon as a Bale bot token exists:
+ * 2. One-time «mirror» (option gl_ch_bale_mirror_v3), started automatically as soon as a Bale bot token exists:
  *    a) wipe: every message the bot can reach in the Bale channels is deleted (logged message ids, then every id
  *       below a fresh probe message, newest first, 30 per minute);
  *    b) send: the clean set of what Telegram shows, in Telegram order, one item every 2 minutes inside the
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const GL_CH_MIRROR_OPT = 'gl_ch_bale_mirror_v2'; // v2: again after the store fill (all products in one format)
+const GL_CH_MIRROR_OPT = 'gl_ch_bale_mirror_v3'; // v3: again after the store re-post with white-background photos
 
 /** Telegram chat → [Bale chat, name]. */
 function gl_ch_bale_pairs() {
@@ -296,7 +296,7 @@ add_action(
 				}
 			}
 			unset( $w );
-			$fill = get_option( 'gl_ch_store_fill_v2' );
+			$fill = get_option( 'gl_ch_store_fill_v3' );
 			if ( ! array_filter( $s['wipe'], static fn( $w ) => empty( $w['done'] ) ) && empty( $fill['pending'] ) ) {
 				foreach ( array_keys( $s['wipe'] ) as $cid ) {
 					gl_ch_mirror_forget( $cid );
@@ -441,6 +441,19 @@ add_action(
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 300 ); // phpcs:ignore
 		}
+		// v3: the v2 posts had black backgrounds (transparent WebP → JPEG). Remove them (bot messages < 48 h) and post again.
+		$prev = get_option( 'gl_ch_store_fill_v2' );
+		foreach ( (array) ( $prev['ids'] ?? array() ) as $old ) {
+			$log = get_post_meta( $old, '_gl_ch_log', true );
+			if ( is_array( $log ) && ! empty( $log[ $tg['id'] ] ) ) {
+				if ( ! empty( $log[ $tg['id'] ]['mid'] ) ) {
+					gl_ch_call( 'telegram', 'deleteMessage', array( 'chat_id' => $tg['chat'], 'message_id' => (int) $log[ $tg['id'] ]['mid'] ) );
+				}
+				unset( $log[ $tg['id'] ] );
+				$log ? update_post_meta( $old, '_gl_ch_log', $log ) : delete_post_meta( $old, '_gl_ch_log' );
+			}
+		}
+		list( $tg, $ids ) = gl_ch_store_missing();
 		$done = array();
 		foreach ( $ids as $id ) {
 			$log = gl_ch_dispatch( $id, $tg['id'] ); // Telegram store channel; the Bale mirror copies it after
@@ -449,18 +462,18 @@ add_action(
 			}
 			sleep( 2 );
 		}
-		update_option( 'gl_ch_store_fill_v2', array( 't' => time(), 'ids' => $done, 'left' => array_values( array_diff( $ids, $done ) ) ), false );
+		update_option( 'gl_ch_store_fill_v3', array( 't' => time(), 'ids' => $done, 'left' => array_values( array_diff( $ids, $done ) ) ), false );
 	}
 );
 
 add_action(
 	'init',
 	static function () {
-		$o = get_option( 'gl_ch_store_fill_v2' );
+		$o = get_option( 'gl_ch_store_fill_v3' );
 		if ( ( $o && empty( $o['pending'] ) ) || wp_next_scheduled( 'gl_ch_store_fill_run' ) || ! gl_ch_active_channels( 'product' ) ) {
 			return; // done, or already scheduled (a lost event is scheduled again)
 		}
-		update_option( 'gl_ch_store_fill_v2', array( 't' => time(), 'pending' => 1 ), false );
+		update_option( 'gl_ch_store_fill_v3', array( 't' => time(), 'pending' => 1 ), false );
 		wp_schedule_single_event( time() + 10, 'gl_ch_store_fill_run' );
 	},
 	40
