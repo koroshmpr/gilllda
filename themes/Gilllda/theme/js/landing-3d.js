@@ -101,11 +101,37 @@
 				default: return { x: -0.17 * vw, y: 0.02 * vh, s: 1 };
 			}
 		}
-		switch (key) {
-			case 'intro': return { x: 0, y: -0.17 * vh, s: 0.95 };
-			case 'turn': return { x: 0, y: -0.07 * vh, s: 1.08 };
-			default: return { x: 0, y: -0.15 * vh, s: 0.92 };
-		}
+		return fit[key] || fit._ || { x: 0, y: -0.15 * vh, s: 0.92 };
+	}
+
+	/* Phones: fit the bag into the free band between each chapter's texts, so it never runs into
+	   the title or the cards on short or tall screens. */
+	var fit = {};
+	function fitPhone() {
+		fit = {};
+		if (wide || !rig) return;
+		var rw = rig.offsetWidth || 1, headTop = 96 + (parseFloat(getComputedStyle(document.body).getPropertyValue('--lp-ab')) || 0);
+		var box = function (el) { if (!el) return null; var r = el.getBoundingClientRect(), o = root.querySelector('.lp3__sticky').getBoundingClientRect(); return { t: r.top - o.top, b: r.bottom - o.top }; };
+		var band = function (top, bottom, maxS) {
+			var h = Math.max(120, bottom - top - 16);
+			var s = Math.min(maxS, h / (rw * 0.9));
+			return { x: 0, y: (top + bottom) / 2 - vh / 2 + rw * s * 0.03, s: s };
+		};
+		chapters.forEach(function (c) {
+			var top = headTop, bottom = vh - 24, el = c.el, t;
+			if (c.key === 'intro') {
+				t = box(el.querySelector('.lp-wrap'));
+				if (t) bottom = t.t;
+			} else if (c.key === 'turn') {
+				t = box(el.querySelector('.lp3__label'));
+				if (t) top = t.b + 8;
+				calls.forEach(function (k) { var r = box(k); if (r) bottom = Math.min(bottom, r.t); });
+			} else {
+				t = box(el.querySelector('.lp3__panel, .lp3__card'));
+				if (t) bottom = t.t - 4;
+			}
+			fit[c.key] = band(top, bottom, c.key === 'turn' ? 1.1 : 1);
+		});
 	}
 
 	/* ---------- state from scroll ---------- */
@@ -262,7 +288,9 @@
 		}).observe(root);
 	}
 	addEventListener('scroll', kick, { passive: true });
-	addEventListener('resize', function () { if (measure()) { fitGl(); kick(); } }, { passive: true });
+	addEventListener('resize', function () { if (measure()) { fitPhone(); fitGl(); kick(); } }, { passive: true });
+	fitPhone();
+	if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitPhone(); kick(); });
 	kick();
 
 	if (matchMedia('(hover: hover) and (min-width: 1024px)').matches) {
@@ -353,21 +381,23 @@
 			if (e && e.type === 'resize' && coarse && innerWidth === lastW && Math.abs(innerHeight - vh) < 160) return;
 			lastW = innerWidth;
 			vh = innerHeight;
-			panels.forEach(function (el) { el.style.top = Math.min(0, vh - el.offsetHeight) + 'px'; });
+			// only cards that fit one screen stay put while the next slides over; taller ones just scroll
+			// (freezing half-read content under the cursor feels like a jump)
+			panels.forEach(function (el) { el.classList.toggle('is-stack', el.offsetHeight <= vh + 2); });
 			tick();
 		};
 		var raf = 0;
 		var tick = function () {
 			raf = 0;
 			for (var i = 0; i < panels.length - 1; i++) {
-				var el = panels[i], next = panels[i + 1];
-				var nt = next.getBoundingClientRect().top;
-				var c = nt >= vh * 0.6 ? 0 : nt <= 0 ? 1 : 1 - nt / (vh * 0.6); // recede only once the next card covers ~40%
+				var el = panels[i];
+				if (!el.classList.contains('is-stack')) continue;
+				var nt = panels[i + 1].getBoundingClientRect().top;
+				var c = nt >= vh * 0.6 ? 0 : nt <= 0 ? 1 : 1 - nt / (vh * 0.6);
+				c = Math.round(c * 50) / 50;
 				if (c === el._c) continue;
 				el._c = c;
-				el.style.setProperty('--sc', (1 - 0.04 * c).toFixed(4));
-				el.style.setProperty('--dim', (0.55 * c).toFixed(3));
-				el.classList.toggle('is-receding', c > 0 && c < 1);
+				el.style.setProperty('--dim', (0.55 * c).toFixed(2));
 			}
 		};
 		addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
