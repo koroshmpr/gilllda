@@ -292,6 +292,8 @@ add_action('wp_enqueue_scripts', function () {
     foreach (['bluebox-script', 'single-product', 'wc-single-product', 'zoom', 'flexslider', 'photoswipe', 'photoswipe-ui-default', 'wc-add-to-cart-variation', 'comment-reply'] as $h) {
         wp_dequeue_script($h);
     }
+    // PhotoSwipe's styles/scripts are gone, so its footer markup would show as stray grey buttons.
+    remove_action('wp_footer', 'woocommerce_photoswipe');
     $dir = get_template_directory_uri();
     wp_enqueue_style('gl-landing', $dir . '/css/landing.css', [], bluebox_asset_ver('css/landing.css'));
     wp_enqueue_script('gl-landing', $dir . '/js/landing.js', [], bluebox_asset_ver('js/landing.js'), ['in_footer' => true, 'strategy' => 'defer']);
