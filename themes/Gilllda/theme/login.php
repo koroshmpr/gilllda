@@ -102,7 +102,6 @@ $spin  = '<svg x-show="isLoading" x-cloak class="size-5 animate-spin" viewBox="0
                         </div>
                     </div>
                     <button type="submit" :disabled="isLoading" class="<?= $btn; ?> bg-primary hover:bg-primary/90"><?= $spin; ?><span>ورود</span></button>
-                    <p class="text-center text-xs text-gray-400">تا ۳۰ روز روی این دستگاه وارد می‌مانید.</p>
                     <?php if ($otp_enabled) : ?>
                         <button type="button" @click="go2(1)" class="w-full min-h-11 text-sm font-bold text-gray-500 hover:text-primary">ورود با کد پیامکی</button>
                     <?php endif; ?>

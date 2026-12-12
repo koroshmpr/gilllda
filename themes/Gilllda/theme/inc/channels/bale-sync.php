@@ -9,7 +9,7 @@
  *       below a fresh probe message, newest first, 30 per minute);
  *    b) send: the clean set of what Telegram shows, in Telegram order, one item every 2 minutes inside the
  *       posting window — module posts (log) via the normal composer, plus the hand-made store posts in
- *       mirror/manual.json (caption + product photos from the media library).
+ *       hand-made posts via the gl_ch_bale_manual filter (none at the moment).
  *    Telegram is never touched. Admins see the progress as a notice.
  *
  * @package bluebox
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const GL_CH_MIRROR_OPT = 'gl_ch_bale_mirror_v1';
+const GL_CH_MIRROR_OPT = 'gl_ch_bale_mirror_v2'; // v2: again after the store fill (all products in one format)
 
 /** Telegram chat → [Bale chat, name]. */
 function gl_ch_bale_pairs() {
@@ -85,11 +85,9 @@ function gl_ch_bale_couples() {
 	return $out;
 }
 
-/** Hand-made Telegram posts to copy (mirror/manual.json). */
+/** Hand-made Telegram posts to copy: none — the store channel is re-posted in the module format (filter for later use). */
 function gl_ch_bale_manual() {
-	$f    = __DIR__ . '/mirror/manual.json';
-	$list = is_readable( $f ) ? json_decode( (string) file_get_contents( $f ), true ) : array(); // phpcs:ignore WordPress.WP.AlternativeFunctions
-	return is_array( $list ) ? $list : array();
+	return (array) apply_filters( 'gl_ch_bale_manual', array() );
 }
 
 /* -------------------------------------------------------------------------
@@ -298,7 +296,8 @@ add_action(
 				}
 			}
 			unset( $w );
-			if ( ! array_filter( $s['wipe'], static fn( $w ) => empty( $w['done'] ) ) ) {
+			$fill = get_option( 'gl_ch_store_fill_v2' );
+			if ( ! array_filter( $s['wipe'], static fn( $w ) => empty( $w['done'] ) ) && empty( $fill['pending'] ) ) {
 				foreach ( array_keys( $s['wipe'] ) as $cid ) {
 					gl_ch_mirror_forget( $cid );
 				}
@@ -326,8 +325,13 @@ add_action(
 					$ok  = ! empty( $log[ $cid ]['ok'] );
 					$msg = $log[ $cid ]['msg'] ?? '';
 				} else {
-					$m              = gl_ch_bale_manual()[ $ref ] ?? null;
-					list( $ok, $msg ) = $m ? gl_ch_mirror_send_manual( $m, $c['chat'] ) : array( false, 'پست دستی پیدا نشد' );
+					$m = gl_ch_bale_manual()[ $ref ] ?? null;
+					if ( ! $m ) {
+						gl_ch_mirror_save( $s );
+						gl_ch_mirror_next_tick( 5 );
+						return;
+					}
+					list( $ok, $msg ) = gl_ch_mirror_send_manual( $m, $c['chat'] );
 				}
 				if ( $ok ) {
 					$s['sent']++;
@@ -386,18 +390,12 @@ function gl_ch_mirror_busy() {
 }
 
 /**
- * One-time store fill: published, in-stock products that never reached the Telegram store channel go out
- * through the normal queue (Telegram + Bale together), oldest first, «gap» minutes apart.
- * Products already posted by hand (mirror/manual.json) are skipped. Runs after the Bale mirror, or right away
- * when there is no Bale bot (the mirror copies them to Bale later).
+ * One-time store fill: every published product (in stock or not) that the module has not posted to the Telegram
+ * store channel goes out right away, oldest first (one background run, no posting window, no queue), all in the
+ * module format. The Bale mirror waits for it and then copies the Telegram set in order. New products keep
+ * going out automatically on publish.
  */
-function gl_ch_store_fill() {
-	if ( get_option( 'gl_ch_store_fill_v1' ) || gl_ch_mirror_busy() ) {
-		return;
-	}
-	if ( gl_ch_bot_ready( 'bale' ) && empty( gl_ch_mirror_state()['phase'] ) ) {
-		return; // the mirror starts first
-	}
+function gl_ch_store_missing() {
 	$tg = null;
 	foreach ( gl_ch_active_channels( 'product' ) as $c ) {
 		if ( 'telegram' === $c['net'] ) {
@@ -406,10 +404,9 @@ function gl_ch_store_fill() {
 		}
 	}
 	if ( ! $tg ) {
-		return;
+		return array( null, array() );
 	}
-	$manual = array_unique( array_column( gl_ch_bale_manual(), 'product' ) );
-	$ids    = get_posts(
+	$ids = get_posts(
 		array(
 			'post_type'      => 'product',
 			'post_status'    => 'publish',
@@ -420,22 +417,54 @@ function gl_ch_store_fill() {
 			'no_found_rows'  => true,
 		)
 	);
-	$queued = array();
+	$out = array();
 	foreach ( $ids as $id ) {
-		$p   = wc_get_product( $id );
 		$log = get_post_meta( $id, '_gl_ch_log', true );
-		if ( ! $p || ! $p->is_in_stock() || in_array( get_post_field( 'post_name', $id ), $manual, true ) || gl_ch_blocked_reason( $id ) || get_post_meta( $id, '_gl_ch_skip', true ) ) {
+		if ( gl_ch_blocked_reason( $id ) ) {
 			continue;
 		}
 		if ( ( is_array( $log ) && ! empty( $log[ $tg['id'] ]['ok'] ) ) || gl_ch_legacy_sent( $id, $tg ) ) {
-			continue; // already in Telegram
+			continue;
 		}
-		gl_ch_queue( $id, 1 );
-		$queued[] = $id;
+		$out[] = (int) $id;
 	}
-	update_option( 'gl_ch_store_fill_v1', array( 't' => time(), 'ids' => $queued ), false );
+	return array( $tg, $out );
 }
-add_action( 'init', 'gl_ch_store_fill', 40 );
+
+add_action(
+	'gl_ch_store_fill_run',
+	static function () {
+		list( $tg, $ids ) = gl_ch_store_missing();
+		if ( ! $tg ) {
+			return;
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore
+		}
+		$done = array();
+		foreach ( $ids as $id ) {
+			$log = gl_ch_dispatch( $id, $tg['id'] ); // Telegram store channel; the Bale mirror copies it after
+			if ( ! empty( $log[ $tg['id'] ]['ok'] ) ) {
+				$done[] = $id;
+			}
+			sleep( 2 );
+		}
+		update_option( 'gl_ch_store_fill_v2', array( 't' => time(), 'ids' => $done, 'left' => array_values( array_diff( $ids, $done ) ) ), false );
+	}
+);
+
+add_action(
+	'init',
+	static function () {
+		$o = get_option( 'gl_ch_store_fill_v2' );
+		if ( ( $o && empty( $o['pending'] ) ) || wp_next_scheduled( 'gl_ch_store_fill_run' ) || ! gl_ch_active_channels( 'product' ) ) {
+			return; // done, or already scheduled (a lost event is scheduled again)
+		}
+		update_option( 'gl_ch_store_fill_v2', array( 't' => time(), 'pending' => 1 ), false );
+		wp_schedule_single_event( time() + 10, 'gl_ch_store_fill_run' );
+	},
+	40
+);
 
 /* Old one-time catch-up events (previous version): handled by the mirror now. */
 add_action( 'gl_ch_bale_one', '__return_null', 10, 2 );
