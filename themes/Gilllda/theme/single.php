@@ -264,31 +264,27 @@ while (have_posts()) :
                     </ul>
                 <?php endif; ?>
 
-                <div class="mt-14"><?php if (comments_open() || get_comments_number()) {
-                    comments_template();
-                } ?></div>
             </article>
 
             <!-- ============ SIDEBAR ============ -->
-            <aside class="hidden self-start lg:sticky lg:col-span-4 lg:block <?= is_admin_bar_showing() ? 'lg:top-28' : 'lg:top-20'; ?>" aria-label="فهرست و پرونده">
-                <div class="flex max-h-[calc(100vh-7rem)] flex-col gap-5">
-                    <div class="rounded-3xl border border-gray-200 bg-white px-5 py-4">
-                        <div class="mb-2 flex items-center justify-between text-[13px]">
-                            <span class="font-bold text-gray-600">پیشرفت مطالعه</span>
-                            <span class="text-base font-black text-secondary" x-text="pct.toLocaleString('fa-IR') + '٪'">۰٪</span>
-                        </div>
-                        <div class="h-1.5 overflow-hidden rounded-full bg-gray-100"><div class="h-full rounded-full bg-gradient-to-l from-secondary to-primary" :style="'width:' + pct + '%'" style="width:0"></div></div>
-                    </div>
+            <!-- The aside stretches to the article's height; only the inner block is sticky,
+                 so the series card scrolls away and the TOC keeps a usable height. -->
+            <aside class="hidden min-w-0 lg:col-span-4 lg:flex lg:flex-col lg:gap-5 lg:self-stretch" aria-label="فهرست و پرونده">
+                <?php if ($series && $series['total'] > 1) : ?>
+                    <?php get_template_part('template-parts/blog/single/series-nav', null, ['series' => $series, 'current' => $post_id]); ?>
+                <?php endif; ?>
 
-                    <?php if ($series && $series['total'] > 1) : ?>
-                        <?php get_template_part('template-parts/blog/single/series-nav', null, ['series' => $series, 'current' => $post_id]); ?>
-                    <?php endif; ?>
-
+                <div class="sticky flex flex-col gap-5 <?= is_admin_bar_showing() ? 'top-28 max-h-[calc(100vh-8rem)]' : 'top-24 max-h-[calc(100vh-7rem)]'; ?>">
                     <?php if ($headings) : ?>
-                        <div class="flex min-h-0 shrink flex-col rounded-3xl border border-gray-200 bg-white p-5">
+                        <div class="relative flex min-h-48 shrink flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white p-5 pt-6">
+                            <!-- reading progress: thin line along the card's top edge -->
+                            <div class="absolute inset-x-0 top-0 h-1 bg-gray-100" role="progressbar" aria-label="پیشرفت مطالعه" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="pct">
+                                <div class="h-full bg-gradient-to-l from-secondary to-primary transition-[width] duration-150" :style="'width:' + pct + '%'" style="width:0"></div>
+                            </div>
                             <p class="mb-3 flex items-center gap-2 text-sm font-black text-gray-900">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-secondary" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
                                 در این مقاله
+                                <span class="ms-auto text-xs font-bold text-gray-400" x-text="pct.toLocaleString('fa-IR') + '٪'" aria-hidden="true">۰٪</span>
                             </p>
                             <div class="min-h-0 overflow-y-auto overscroll-contain pe-1"><?= get_toc($content, [2]); // phpcs:ignore ?></div>
                         </div>
@@ -314,6 +310,11 @@ while (have_posts()) :
             </aside>
         </div>
     </div>
+
+    <?php if (comments_open() || get_comments_number()) : ?>
+        <!-- comments get the full page width (own container inside comments.php) -->
+        <div class="mt-4"><?php comments_template(); ?></div>
+    <?php endif; ?>
 
     <?php get_template_part('template-parts/blog/single/related-posts'); ?>
 
