@@ -131,6 +131,22 @@ function gl_acc_initials( WP_User $user ) {
 	return mb_strtoupper( mb_substr( $name, 0, 1, 'UTF-8' ), 'UTF-8' );
 }
 
+/**
+ * عنوان صفحهٔ حساب برای هدر بالای موبایل («صفحه من»، «سفارش‌ها»، «سفارش #۱۰۰۵» …).
+ * خالی = صفحهٔ حساب نیست یا کاربر وارد نشده (فرم ورود عنوان خودش را دارد).
+ */
+function gl_acc_mobile_title() {
+	if ( ! function_exists( 'is_account_page' ) || ! is_account_page() || ! is_user_logged_in() ) {
+		return '';
+	}
+	$endpoint = WC()->query ? WC()->query->get_current_endpoint() : '';
+	$title    = $endpoint ? WC()->query->get_endpoint_title( $endpoint ) : '';
+	if ( ! $title ) {
+		$title = get_the_title( wc_get_page_id( 'myaccount' ) );
+	}
+	return gl_acc_num( wp_strip_all_tags( $title ) );
+}
+
 /** نام نمایشی کاربر (نام کوچک در صورت وجود). */
 function gl_acc_first_name( WP_User $user ) {
 	$name = trim( (string) $user->first_name );

@@ -13,7 +13,11 @@ if ($woo_active) :
     if (!(is_account_page() && !is_user_logged_in())) :
         ?>
 
-        <header class="entry-header border-b mt-2 mb-4 max-lg:justify-center flex lg:mb-5 border-black/10 overflow-hidden">
+        <?php
+        // Account pages on phones: the title is shown in the mobile top bar instead (header-content.php).
+        $gl_title_in_top = wp_is_mobile() && function_exists('gl_acc_mobile_title') && gl_acc_mobile_title();
+        ?>
+        <header class="entry-header border-b mt-2 mb-4 max-lg:justify-center flex lg:mb-5 border-black/10 overflow-hidden <?= $gl_title_in_top ? 'max-lg:sr-only' : ''; ?>">
             <?php if (!is_front_page()) : ?>
                 <h1 :class="intro ? 'max-lg:!translate-y-0 !translate-x-0' : '' "
                     class="border-b-3 pb-2 text-2xl lg:text-3xl max-lg:translate-y-full lg:translate-x-full transition-all w-fit duration-300 border-primary">

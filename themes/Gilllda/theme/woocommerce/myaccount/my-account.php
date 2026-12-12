@@ -19,7 +19,7 @@
 
 defined( 'ABSPATH' ) || exit;
 ?>
-<div class="gl-acc grid min-w-0 items-start gap-4 pb-28 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-6 lg:pb-16 xl:grid-cols-[19rem_minmax(0,1fr)]">
+<div class="gl-acc grid min-w-0 items-start gap-4 pt-2 pb-28 lg:pt-0 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-6 lg:pb-16 xl:grid-cols-[19rem_minmax(0,1fr)]">
 	<?php
 	/**
 	 * My Account navigation.

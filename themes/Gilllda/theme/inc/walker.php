@@ -90,86 +90,49 @@ class Footer_Walker_Nav_Menu extends Walker_Nav_Menu
 }
 class Mobile_Walker_Nav_Menu extends Walker_Nav_Menu
 {
-    // Store current parent item ID so we can use it in start_lvl()
+    // Store current parent item ID so start_lvl() can bind the submenu to its toggle.
     private $current_parent_id = 0;
 
+    /**
+     * Mobile drawer item: the whole row is one tap target (min 48px); a parent row toggles its
+     * submenu instead of navigating. Active page = navy row.
+     */
     function start_el(&$output, $item, $depth = 0, $args = null, $id = 0)
     {
-        $classes = empty($item->classes) ? array() : (array)$item->classes;
+        $classes = empty($item->classes) ? array() : (array) $item->classes;
+        $active  = (bool) array_intersect(['current-menu-item', 'current_page_item', 'current_page_parent', 'current-page-ancestor', 'current-menu-ancestor'], $classes);
 
-        // Check if the menu item is the current page
-        if (in_array('current_page_item', $classes) ||
-            in_array('current_page_parent', $classes) ||
-            in_array('current-page-ancestor', $classes)) {
-            $classes[] = '!bg-primary/70 border-gray-300 text-white'; // Add your custom active class
-        }
+        $has_children = !empty($args->walker->has_children);
+        $alpine_key   = 'open' . (int) $item->ID;
 
-        $class_names = join(' ', apply_filters('nav_menu_css_class', array_filter($classes), $item, $args));
-        $class_names = 'text-black/80 bg-white border rounded-sm flex flex-col flex-1 border border-gray-200 ' . esc_attr($class_names) . ' text-sm hover:text-black';
+        $li_classes = join(' ', apply_filters('nav_menu_css_class', array_filter($classes), $item, $args));
+        $li_classes .= $depth === 0
+            ? ' overflow-hidden rounded-2xl border ' . ($active ? 'border-primary bg-primary text-white' : 'border-gray-100 bg-white text-gray-700')
+            : '';
 
-        // Check if the item has children (to show accordion toggle)
-        $has_children = !empty($args->walker->has_children) && $args->walker->has_children;
-
-        // Unique Alpine.js state key per item ID
-        $alpine_key = 'open' . $item->ID;
-
-        // Store the current item ID if it has children, so start_lvl knows which to reference
         if ($has_children) {
             $this->current_parent_id = $item->ID;
-            $output .= '<li class="' . $class_names . '" x-data="{ ' . $alpine_key . ': false }">';
+            $output .= '<li class="' . esc_attr($li_classes) . '" x-data="{ ' . $alpine_key . ': ' . ($active ? 'true' : 'false') . ' }">';
         } else {
-            $output .= '<li class="' . $class_names . '">';
+            $output .= '<li class="' . esc_attr($li_classes) . '">';
         }
 
-        // Anchor tag attributes
-        $atts = array();
-        $atts['href'] = !empty($item->url) ? $item->url : '#';
+        $title = apply_filters('the_title', $item->title, $item->ID);
+        $row   = 'flex w-full items-center justify-between gap-3 text-start transition-colors ' . ($depth === 0 ? 'min-h-12 px-4 text-sm font-bold' : 'min-h-11 rounded-xl px-3 text-sm font-medium ' . ($active ? 'bg-white text-primary' : 'text-gray-600 hover:bg-white'));
+        $chev  = '<svg class="size-4 shrink-0 ' . ($active && $depth === 0 ? 'text-white/70' : 'text-gray-300') . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+
         if ($has_children) {
-            $atts['@click.prevent'] = $alpine_key . ' = !' . $alpine_key;
-            $atts['href'] = '#'; // Disable actual link for parents
-            $atts['class'] = 'flex justify-between w-full cursor-pointer select-none';
+            $chev_down = '<svg class="size-4 shrink-0 transition-transform duration-300 ' . ($active ? 'text-white/70' : 'text-gray-400') . '" :class="' . $alpine_key . ' && \'-rotate-180\'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+            $output   .= '<button type="button" class="' . esc_attr($row) . ' cursor-pointer" @click="' . $alpine_key . ' = !' . $alpine_key . '" :aria-expanded="' . $alpine_key . '.toString()"><span class="min-w-0 truncate">' . $title . '</span>' . $chev_down . '</button>';
         } else {
-            $atts['class'] = 'flex justify-between w-full cursor-pointer select-none';
+            $output .= '<a href="' . esc_url(!empty($item->url) ? $item->url : '#') . '" class="' . esc_attr($row) . '"' . ($active ? ' aria-current="page"' : '') . '><span class="min-w-0 truncate">' . $title . '</span>' . $chev . '</a>';
         }
-
-        $attributes = '';
-        foreach ($atts as $attr => $value) {
-            if (!empty($value)) {
-                $attributes .= ' ' . $attr . '="' . esc_attr($value) . '"';
-            }
-        }
-
-        // Arrow SVGs
-        $svg_down = '
-                    <svg width="20" height="15" 
-                    fill="currentColor" 
-                    class="h-auto -rotate-90 border border-b-current/5 px-3 flex gap-x-1 items-center transition-transform duration-300 box-content"
-                    viewBox="0 0 16 16"
-                    :class="{ \'rotate-90\': ' . $alpine_key . ' }">
-                        <path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/>
-                    </svg>';
-
-        $svg_left = '
-                    <svg width="20" height="15" fill="currentColor" class="box-content transition-all flex h-auto border border-current/5 px-3  gap-x-1 items-center" viewBox="0 0 16 16">
-                        <path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/>
-                    </svg>';
-
-        $svg = $has_children ? $svg_down : $svg_left;
-
-        // Title with padding
-        $title = '<p class="p-3 ps-5 max-lg:text-sm">' . apply_filters('the_title', $item->title, $item->ID) . '</p>';
-
-        $output .= '<a' . $attributes . '>' . $title . $svg . '</a>';
     }
 
     function start_lvl(&$output, $depth = 0, $args = null)
     {
-        // Use the stored current_parent_id to get Alpine state variable
-        $alpine_key = 'open' . $this->current_parent_id;
-
-        // Output submenu <ul> with x-show and Tailwind classes,
-        // hidden by default, flex when Alpine state is true
-        $output .= '<ul class="p-2 bg-gray-100 border-x border-gray-200 flex-col" x-show="' . $alpine_key . '" x-cloak>';
+        $alpine_key = 'open' . (int) $this->current_parent_id;
+        $output    .= '<ul class="m-0 grid list-none gap-1 bg-gray-50 p-2 text-gray-700" x-show="' . $alpine_key . '" x-cloak>';
     }
 
     function end_lvl(&$output, $depth = 0, $args = null)

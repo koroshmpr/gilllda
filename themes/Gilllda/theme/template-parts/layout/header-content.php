@@ -137,10 +137,18 @@ if (wp_is_mobile()):
                 </button>
             <?php endif; ?>
         </div>
-        <?php get_template_part('template-parts/global/logo', null, [
+        <?php
+        // Account pages: the page name sits in the top bar (in place of the logo) and the big
+        // in-page heading is dropped on mobile (content-page.php), so the panel starts higher.
+        $gl_top_title = function_exists('gl_acc_mobile_title') ? gl_acc_mobile_title() : '';
+        if ($gl_top_title) : ?>
+            <p class="pointer-events-none absolute top-1/2 start-1/2 max-w-[calc(100%-16rem)] translate-x-1/2 -translate-y-1/2 truncate text-center text-base font-black text-primary" aria-hidden="true"><?= esc_html($gl_top_title); ?></p>
+        <?php else :
+            get_template_part('template-parts/global/logo', null, [
                 'logoSize' => 'max-h-8 w-auto',
                 'class' => 'absolute top-1/2 start-1/2 translate-x-1/2 -translate-y-1/2 ',
-        ]); ?>
+            ]);
+        endif; ?>
         <div class="flex gap-1 items-center">
             <?php
             $channel = gl_header_channel();

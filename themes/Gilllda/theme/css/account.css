@@ -395,6 +395,8 @@
 	padding: 0.875rem 0;
 	vertical-align: top;
 	line-height: 1.6;
+	/* a pasted link / tracking code in the customer note used to widen the table past the phone screen */
+	overflow-wrap: anywhere;
 }
 .woocommerce .gl-order-details table.gl-items tbody tr + tr td {
 	border-top: 1px solid #f3f4f6;
@@ -486,6 +488,63 @@
 }
 .gl-order-details .order-again {
 	margin-bottom: 0;
+}
+/* Phones: price goes under the product name (aligned with the text, not the thumb) so the
+   name gets the full row instead of a narrow column; the customer note stacks under its label. */
+@media (max-width: 639px) {
+	/* leave table layout entirely: the 2-column totals rows otherwise keep the name column narrow */
+	.woocommerce .gl-order-details table.gl-items,
+	.woocommerce .gl-order-details table.gl-items tbody,
+	.woocommerce .gl-order-details table.gl-items tfoot {
+		display: block;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot tr {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot tr:first-child {
+		border-top: 1px dashed var(--gl-line);
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot tr:first-child th,
+	.woocommerce .gl-order-details table.gl-items tfoot tr:first-child td {
+		border-top: 0;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot th {
+		flex-shrink: 0;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot td {
+		min-width: 0;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot tr.gl-total--actions td {
+		flex: 1;
+	}
+	.woocommerce .gl-order-details table.gl-items tbody tr.order_item {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.woocommerce .gl-order-details table.gl-items tbody tr.order_item td.product-total {
+		border-top: 0;
+		padding-top: 0;
+		padding-inline-start: calc(4rem + 0.75rem);
+		text-align: start;
+	}
+	.woocommerce .gl-order-details table.gl-items tbody tr.order_item td.product-name {
+		padding-bottom: 0.375rem;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot tr.gl-total--note {
+		display: grid;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot tr.gl-total--note th {
+		padding-bottom: 0.25rem;
+		text-align: start;
+		font-weight: 700;
+	}
+	.woocommerce .gl-order-details table.gl-items tfoot tr.gl-total--note td {
+		padding-top: 0;
+		line-height: 1.8;
+	}
 }
 
 /* ---------------------------------------------------------------------------
