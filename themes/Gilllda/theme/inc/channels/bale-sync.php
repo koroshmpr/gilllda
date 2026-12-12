@@ -324,6 +324,40 @@ add_action(
 			return;
 		}
 
+		// Store channel first and all at once (products are few; the owner wants the channel complete right away).
+		$store = array_filter(
+			$s['jobs'],
+			static function ( $j ) {
+				$c = gl_ch_channel( $j[3] );
+				return 'post' === $j[1] && $c && in_array( 'product', (array) $c['types'], true );
+			}
+		);
+		if ( $store ) {
+			$s['jobs'] = array_values( array_diff_key( $s['jobs'], $store ) );
+			gl_ch_mirror_save( $s ); // claim them before the slow sends, so a parallel tick cannot repeat them
+			foreach ( $store as $job ) {
+				$cid = $job[3];
+				$log = gl_ch_dispatch( $job[2], $cid );
+				if ( ! empty( $log[ $cid ]['ok'] ) ) {
+					$s['sent']++;
+				} else {
+					$held          = get_post_meta( $job[2], '_gl_ch_held', true );
+					$s['failed'][] = array( 'post', $job[2], get_the_title( $job[2] ) . ' — ' . ( $log[ $cid ]['msg'] ?? ( $held ? 'نگه داشته شد: ' . implode( '؛ ', (array) $held['why'] ) : 'ارسال نشد' ) ) );
+				}
+				sleep( 2 );
+			}
+			$s['last'] = time();
+			if ( ! $s['jobs'] ) {
+				$s['phase'] = 'done';
+				$s['ended'] = time();
+			}
+			gl_ch_mirror_save( $s );
+			if ( 'done' !== $s['phase'] ) {
+				gl_ch_mirror_next_tick( 120 );
+			}
+			return;
+		}
+
 		// send: one job per tick, 2 minutes apart, inside the posting window
 		if ( ! gl_ch_in_window( time() ) ) {
 			gl_ch_mirror_next_tick( max( 60, gl_ch_window_slot( time() ) - time() ) );
