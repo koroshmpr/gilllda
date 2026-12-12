@@ -5,7 +5,7 @@ _Last updated: 2026-12-12._ Keep this short; newest on top.
 ## 2026-12-12 — size-compare images (on-model photos show bags too big)
 - Same layout as Lily's: bag photo to scale (scaled by Woo «طول» = horizontal width) next to a 500 ml bottle, phone, A5. Generator: scratch `make.mjs` (Chrome screenshot, Peyda); dims from the Woo length/width/height fields (owner measured them).
 - Added as 3rd gallery image, `-geo` on-model photos moved to the end: دنیز مینی 17806, نیکا 17807, پرنیا 17808, ونوس 17809.
-- Open: لیلی (25×9×20) and پرستو (28×12×33) — photo proportions suggest length/height are swapped in the Woo fields; Lily's existing image (17746) is drawn 25 wide. Waiting for the owner.
+- Done: لیلی 25×9×20 → 17810 (replaces 17746 in her gallery; 17746 still in the media library) and پرستو 28×12×33 → 17811 (width measured on the body, hanging strap excluded). Owner confirmed the Woo fields are L × W × H.
 
 ## Shipped 2026-12-07 — marketing: campaigns + timed product discounts (`inc/promo/`, guide `themes/Gilllda/PROMO.md`)
 - «کمپین‌ها و پاپ‌آپ»: top bar / popup / banner, 8 presets, schedule (range or daily hours + weekdays), live preview, stats, coupon hand-over `?glc=`.
@@ -14,7 +14,7 @@ _Last updated: 2026-12-12._ Keep this short; newest on top.
 - Old ACF popup (`template-parts/global/popup.php`) removed; its ACF fields are deleted after deploy.
 - Coupon free shipping: when a free-shipping rate is available, paid rates are hidden (`shop-actions.php`); live free-shipping methods (requires coupon) added via MCP.
 - Bale bot token: one-time seed into channel bot settings (`inc/channels/legacy.php`), editable in «انتشار در کانال‌ها».
-- Open: confirm Lily's real width × height (spec 25 × 9 × 20); `lili-size-guide` image held until then.
+- Lily's dims confirmed 25 × 9 × 20 (2026-12-12).
 
 ## Shipped 2026-11-11 (v1.8.0)
 - My Account redesign + animated 5-step order tracker (`inc/account/`), Woo 11.2.2 template sync.
