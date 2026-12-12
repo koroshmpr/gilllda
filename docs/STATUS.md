@@ -1,6 +1,11 @@
 # Gilllda — status & open items
 
-_Last updated: 2026-12-07._ Keep this short; newest on top.
+_Last updated: 2026-12-12._ Keep this short; newest on top.
+
+## 2026-12-12 — size-compare images (on-model photos show bags too big)
+- Same layout as Lily's: bag photo to scale (scaled by Woo «طول» = horizontal width) next to a 500 ml bottle, phone, A5. Generator: scratch `make.mjs` (Chrome screenshot, Peyda); dims from the Woo length/width/height fields (owner measured them).
+- Added as 3rd gallery image, `-geo` on-model photos moved to the end: دنیز مینی 17806, نیکا 17807, پرنیا 17808, ونوس 17809.
+- Open: لیلی (25×9×20) and پرستو (28×12×33) — photo proportions suggest length/height are swapped in the Woo fields; Lily's existing image (17746) is drawn 25 wide. Waiting for the owner.
 
 ## Shipped 2026-12-07 — marketing: campaigns + timed product discounts (`inc/promo/`, guide `themes/Gilllda/PROMO.md`)
 - «کمپین‌ها و پاپ‌آپ»: top bar / popup / banner, 8 presets, schedule (range or daily hours + weekdays), live preview, stats, coupon hand-over `?glc=`.
