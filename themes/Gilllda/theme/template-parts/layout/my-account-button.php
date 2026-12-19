@@ -21,7 +21,7 @@ $svg_args = array('size' => $args['svgSize'] ?? '', 'class' => $args['svgClass']
             $current_user = wp_get_current_user();
             $first_word = explode(' ', trim($current_user->display_name))[0];
             // Green dot = logged in (logged-out visitors get the bare icon).
-            $online_dot = '<span class="absolute -bottom-0.5 -end-1 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden="true"></span>';
+            $online_dot = '<span class="absolute -bottom-0.5 -start-1 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden="true"></span>';
             ?>
 
             <p class="max-lg:hidden px-3 flex items-center gap-1 text-sm">
@@ -29,7 +29,7 @@ $svg_args = array('size' => $args['svgSize'] ?? '', 'class' => $args['svgClass']
                     <?php get_template_part('template-parts/svg/person', null, $svg_args); ?>
                     <?= $online_dot; // phpcs:ignore ?>
                 </span>
-                <span class="mt-1"><?php echo esc_html($first_word); ?></span>
+                <span class="mt-1 ms-0.5"><?php echo esc_html($first_word); ?></span>
             </p>
 
             <span class="lg:hidden relative inline-flex shrink-0">

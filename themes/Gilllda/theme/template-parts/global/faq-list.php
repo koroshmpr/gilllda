@@ -6,7 +6,11 @@
 $items = !empty($args['items']) ? $args['items'] : get_field('faq_list');
 $title = !empty($args['title']) ? $args['title'] : null;
 
-if (empty($items)) return;
+// ACF returns '' (not an array) when the repeater is empty or the field was saved as text.
+$items = is_array($items) ? array_filter($items, static function ($i) {
+    return is_array($i) && !empty($i['question']) && !empty($i['answer']);
+}) : [];
+if (!$items) return;
 ?>
 
 <section class="py-5 grid gap-2 bg-white relative <?= $args['class'] ?? ''; ?>">
@@ -14,7 +18,7 @@ if (empty($items)) return;
     if ($title):?>
         <div class="border-b border-black/10 flex mb-6 w-full">
             <p class="pb-3 border-b-2 border-primary text-center text-black text-2xl fw-bold">
-                <?= $title; ?>
+                <?= esc_html($title); ?>
             </p>
         </div>
     <?php endif;?>
