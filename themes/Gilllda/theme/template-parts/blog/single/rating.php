@@ -10,8 +10,8 @@ $total = get_post_meta($post_id, 'total_ratings', true);
         <span class="text-xs flex gap-x-1 items-center max-lg:justify-center">
             <?php if ($total) : ?>
                 تاکنون
-                <p id="total-rating"
-                   class="font-bold transition-all duration-300 text-sm text-amber-500"><?= get_post_meta($post_id, 'total_ratings', true); ?></p>
+                <p id="total-rating" data-n="<?= (int) $total; ?>"
+                   class="font-bold transition-all duration-300 text-sm text-amber-500"><?= esc_html(function_exists('gl_fa_num') ? gl_fa_num((int) $total) : (int) $total); ?></p>
                 نفر امتیاز داده‌اند!
             <?php else: ?>
                 <span>اولین نفر باشید که امتیاز می‌دهید!</span>
@@ -103,8 +103,9 @@ $total = get_post_meta($post_id, 'total_ratings', true);
                             ratingMessage.classList.remove('translate-y-full');
                         }
                         if (total) {
-                            var toNumber = Number(total.innerHTML);
-                            total.innerText = toNumber + 1;
+                            var toNumber = (parseInt(total.getAttribute('data-n'), 10) || 0) + 1;
+                            total.setAttribute('data-n', toNumber);
+                            total.innerText = String(toNumber).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; });
                             total.classList.add('scale-125', 'animate-bounce', 'mx-1');
                         }
                     }, 2000);

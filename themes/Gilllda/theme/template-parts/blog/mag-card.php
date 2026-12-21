@@ -11,8 +11,11 @@ $series = function_exists('gl_series_info') ? gl_series_info($pid) : null;
 ?>
 <article class="group relative flex flex-col <?= esc_attr($args['class'] ?? ''); ?>" data-reveal style="--d:<?= (int) ($args['d'] ?? 0); ?>">
     <a href="<?php the_permalink(); ?>" class="relative block overflow-hidden rounded-3xl bg-gray-100 <?= $large ? 'aspect-[16/10]' : 'aspect-[4/3]'; ?>" tabindex="-1" aria-hidden="true">
-        <?php if (has_post_thumbnail()) {
-            the_post_thumbnail($large ? 'large' : 'medium_large', [
+        <?php
+        // wp_get_attachment_image(), not the_post_thumbnail(): on product pages WooCommerce's «unsupported theme» mode
+        // empties post_thumbnail_html, which hid every card image in «درباره این کیف بیشتر بخوانید».
+        if (has_post_thumbnail()) {
+            echo wp_get_attachment_image(get_post_thumbnail_id(), $large ? 'large' : 'medium_large', false, [
                 'class'         => 'size-full object-cover transition duration-700 ease-out group-hover:scale-105',
                 'loading'       => $eager ? 'eager' : 'lazy',
                 'fetchpriority' => $eager ? 'high' : 'auto',
