@@ -30,8 +30,9 @@ const GL_ST_VERSION = 1;
  * Small helpers
  * ---------------------------------------------------------------------- */
 
+/** Gregorian site day (not wp_date(): the Persian-date plugin turns it into a Jalali date; js/stories.js counts Gregorian). */
 function gl_st_today() {
-	return wp_date( 'Y-m-d' );
+	return ( new DateTimeImmutable( 'now', wp_timezone() ) )->format( 'Y-m-d' );
 }
 
 /** Stable pseudo-random number for (day, key): same all day for every visitor, different tomorrow. */
