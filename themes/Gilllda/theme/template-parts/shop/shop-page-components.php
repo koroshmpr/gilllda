@@ -5,6 +5,11 @@ $current_page = (get_query_var('paged')) ? get_query_var('paged') : 1;
 // 2. Check if the $_GET array is empty (no URL parameters like ?filter_color=...)
 if ($current_page == 1 && empty($_GET)) :
 
+	// «استوری‌ها» (inc/stories/stories.php): built automatically from products, posts and customer photos.
+	if ( function_exists( 'gl_stories_rail' ) ) {
+		gl_stories_rail( 'shop' );
+	}
+
 	// Banners from «بازاریابی ← کمپین‌ها» (slot «shop») replace the old ACF slider when there are any.
 	if ( ! function_exists( 'gl_pr_slot' ) || ! gl_pr_slot( 'shop' ) ) {
 		get_template_part('template-parts/shop/slider');

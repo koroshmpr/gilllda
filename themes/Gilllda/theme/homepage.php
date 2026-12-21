@@ -1,6 +1,11 @@
 <?php /* Template Name: Home */
 get_header();
 get_template_part('template-parts/homepage/hero');
+if (function_exists('gl_stories_rail')) {
+    echo '<div class="container">';
+    gl_stories_rail('home');
+    echo '</div>';
+}
 get_template_part('template-parts/homepage/usp');
 do_action('gl_promo_slot', 'home');
 get_template_part('template-parts/homepage/banners');
