@@ -173,7 +173,7 @@ function gl_pr_sched_from_form( $in ) {
 function gl_pr_campaign_from_post( $raw ) {
 	$raw          = is_array( $raw ) ? wp_unslash( $raw ) : array();
 	$raw['sched'] = gl_pr_sched_from_form( $raw['sched'] ?? array() );
-	foreach ( array( 'coupon_auto', 'closable' ) as $k ) {
+	foreach ( array( 'coupon_auto', 'closable', 'story' ) as $k ) {
 		$raw[ $k ] = empty( $raw[ $k ] ) ? 0 : 1;
 	}
 	if ( isset( $raw['type'] ) && 'banner' === $raw['type'] && ! empty( $raw['blayout'] ) ) {
@@ -647,6 +647,9 @@ function gl_pr_edit_screen() {
 		echo '</div><div data-show-type="bar">';
 		gl_ui_field( 'دکمه بستن', gl_ui_switch( 'c[closable]', $c['closable'], 'بازدیدکننده بتواند نوار را ببندد' ) );
 		echo '</div>';
+		if ( function_exists( 'gl_stories_rail' ) ) {
+			gl_ui_field( 'استوری', gl_ui_switch( 'c[story]', $c['story'], 'نمایش در استوری' ), 'تا وقتی کمپین در حال نمایش است، اولین دایره‌ی استوری‌ها («ویژه») در صفحه اصلی و فروشگاه می‌شود؛ با تصویر موبایل (عمودی) بهتر دیده می‌شود. لینک و کد تخفیف همین کمپین. در حالت «فقط مدیر» در استوری نمی‌آید.' );
+		}
 		gl_ui_card_close();
 
 		/* 4. Schedule */

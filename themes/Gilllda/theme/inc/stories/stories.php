@@ -24,7 +24,62 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const GL_ST_VERSION = 1;
+const GL_ST_VERSION = 2;
+
+require __DIR__ . '/stats.php';
+if ( is_admin() ) {
+	require __DIR__ . '/admin.php';
+}
+
+/* -------------------------------------------------------------------------
+ * Settings («بازاریابی ← استوری‌ها»): optional, everything works without them
+ * ---------------------------------------------------------------------- */
+
+function gl_st_settings_defaults() {
+	return array(
+		'groups' => array( 'special' => 1, 'flash' => 1, 'new' => 1, 'mag' => 1, 'cust' => 1, 'products' => 1 ),
+		'posts'  => 3,  // magazine posts per day
+		'frames' => 4,  // frames per product circle
+		'max'    => 10, // product circles
+		'rank'   => 1,  // order by CTA rate once there is enough data
+		'pin'    => array(), // product / post ids that go first
+		'hide'   => array(), // product / post ids never shown
+	);
+}
+
+function gl_st_settings() {
+	static $s = null;
+	if ( null !== $s ) {
+		return $s;
+	}
+	$d   = gl_st_settings_defaults();
+	$raw = get_option( 'gl_st_settings', array() );
+	$raw = is_array( $raw ) ? $raw : array();
+	$s   = array_merge( $d, array_intersect_key( $raw, $d ) );
+	$g   = is_array( $s['groups'] ) ? $s['groups'] : array();
+	foreach ( $d['groups'] as $k => $on ) {
+		$s['groups'][ $k ] = isset( $g[ $k ] ) ? ( $g[ $k ] ? 1 : 0 ) : $on;
+	}
+	$s['groups'] = array_intersect_key( $s['groups'], $d['groups'] );
+	$s['posts']  = max( 1, min( 6, (int) $s['posts'] ) );
+	$s['frames'] = max( 2, min( 6, (int) $s['frames'] ) );
+	$s['max']    = max( 3, min( 20, (int) $s['max'] ) );
+	$s['rank']   = $s['rank'] ? 1 : 0;
+	foreach ( array( 'pin', 'hide' ) as $k ) {
+		$s[ $k ] = is_array( $s[ $k ] ) ? array_values( array_unique( array_filter( array_map( 'absint', $s[ $k ] ) ) ) ) : array();
+	}
+	return $s;
+}
+
+function gl_st_group_on( $id ) {
+	return ! empty( gl_st_settings()['groups'][ $id ] );
+}
+
+/** Optional 9:16 story banner of a product / post (meta gl_st_banner): URL or ''. */
+function gl_st_banner( $id ) {
+	$aid = (int) get_post_meta( $id, 'gl_st_banner', true );
+	return $aid && wp_attachment_is_image( $aid ) ? gl_st_img( $aid ) : '';
+}
 
 /* -------------------------------------------------------------------------
  * Small helpers
@@ -91,7 +146,8 @@ function gl_st_product_ids() {
 			'return'       => 'ids',
 		)
 	);
-	return array_values( array_filter( array_map( 'intval', $ids ), 'has_post_thumbnail' ) );
+	$ids = array_values( array_filter( array_map( 'intval', $ids ), 'has_post_thumbnail' ) );
+	return array_values( array_diff( $ids, gl_st_settings()['hide'] ) );
 }
 
 /**
@@ -223,7 +279,11 @@ function gl_st_product_item( $id, $gid, $mode = 'full', $context = '' ) {
 	$flash = gl_st_flash( $id );
 	$k     = $gid . '.' . $id;
 
-	$frames   = array();
+	$frames = array();
+	$banner = 'hero' === $mode ? '' : gl_st_banner( $id );
+	if ( $banner ) {
+		$frames[] = array( 'k' => $k . '.b', 'type' => 'banner', 'img' => $banner );
+	}
 	$frames[] = array(
 		'k'    => $k . '.h',
 		'type' => 'product',
@@ -273,7 +333,7 @@ function gl_st_product_item( $id, $gid, $mode = 'full', $context = '' ) {
 		}
 	}
 
-	// Keep three: customer photos and colours win when they exist, the rest by today's draw; original order kept.
+	// Keep (frames − 1): customer photos and colours win when they exist, the rest by today's draw; original order kept.
 	$names = array_keys( $extra );
 	usort(
 		$names,
@@ -283,7 +343,7 @@ function gl_st_product_item( $id, $gid, $mode = 'full', $context = '' ) {
 			return $pa !== $pb ? $pa - $pb : gl_st_hash( $a . $id ) <=> gl_st_hash( $b . $id );
 		}
 	);
-	$keep = array_slice( $names, 0, 3 );
+	$keep = array_slice( $names, 0, max( 1, gl_st_settings()['frames'] - ( $banner ? 2 : 1 ) ) );
 	foreach ( $extra as $name => $f ) {
 		if ( in_array( $name, $keep, true ) && ( ! empty( $f['img'] ) || ! empty( $f['grid'] ) ) ) {
 			$frames[] = array_merge( array( 'k' => $k . '.' . $name, 'look' => $look ), $f );
@@ -296,8 +356,12 @@ function gl_st_product_item( $id, $gid, $mode = 'full', $context = '' ) {
  * Posts
  * ---------------------------------------------------------------------- */
 
-/** Today's three magazine posts: published in the last 7 days first, then the least recently shown. */
+/**
+ * Today's magazine posts: pinned first, then posts published in the last 7 days, then the least recently shown.
+ * With auto-ranking on, the last slot goes to the best CTA rate among posts not shown in the last 7 days.
+ */
 function gl_st_post_ids( $n = 3 ) {
+	$set = gl_st_settings();
 	$ids = get_posts(
 		array(
 			'post_type'      => 'post',
@@ -308,6 +372,7 @@ function gl_st_post_ids( $n = 3 ) {
 			'meta_query'     => array( array( 'key' => '_thumbnail_id', 'compare' => 'EXISTS' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
 		)
 	);
+	$ids = array_values( array_diff( array_map( 'intval', $ids ), $set['hide'] ) );
 	if ( ! $ids ) {
 		return array();
 	}
@@ -316,17 +381,42 @@ function gl_st_post_ids( $n = 3 ) {
 	$shown = is_array( $shown ) ? $shown : array();
 	$fresh = time() - 7 * DAY_IN_SECONDS;
 
+	$pins = array_values( array_intersect( $set['pin'], $ids ) );
+	$pool = array_values( array_diff( $ids, $pins ) );
+	$need = max( 0, $n - count( $pins ) );
+
 	usort(
-		$ids,
+		$pool,
 		static function ( $a, $b ) use ( $shown, $today, $fresh ) {
-			$ra = gl_st_post_rank( $a, $shown, $today, $fresh );
-			$rb = gl_st_post_rank( $b, $shown, $today, $fresh );
-			return $ra <=> $rb;
+			return gl_st_post_rank( $a, $shown, $today, $fresh ) <=> gl_st_post_rank( $b, $shown, $today, $fresh );
 		}
 	);
-	$pick = array_slice( $ids, 0, $n );
+	$already = array_values(
+		array_filter(
+			$pool,
+			static function ( $id ) use ( $shown, $today ) {
+				return ( $shown[ $id ] ?? '' ) === $today;
+			}
+		)
+	);
+	if ( count( $already ) >= $need ) {
+		$pick = array_slice( $already, 0, $need ); // a rebuild later today keeps today's posts
+	} else {
+		$pick = array_slice( $pool, 0, $need );
+		// One proven post (enough views, best CTA rate) takes the last slot when it is not already in.
+		$scores = $set['rank'] && $need >= 2 ? gl_st_scores()['post'] : array();
+		$week   = ( new DateTimeImmutable( 'now', wp_timezone() ) )->modify( '-7 day' )->format( 'Y-m-d' );
+		arsort( $scores );
+		foreach ( $scores as $pid => $rate ) {
+			if ( in_array( $pid, $pool, true ) && ! in_array( $pid, $pick, true ) && ( $shown[ $pid ] ?? '0000-00-00' ) < $week ) {
+				$pick[ $need - 1 ] = $pid;
+				break;
+			}
+		}
+	}
+	$pick = array_merge( $pins, array_values( $pick ) );
 
-	// Remember the day each post was shown (a rebuild later today keeps the same three: rank 0).
+	// Remember the day each post was shown.
 	foreach ( $pick as $id ) {
 		$shown[ $id ] = $today;
 	}
@@ -350,15 +440,18 @@ function gl_st_post_item( $id, $gid ) {
 	$k      = $gid . '.' . $id;
 	$look   = gl_st_pick( array( 'navy', 'rose' ), 'look' . $id );
 	$title  = get_the_title( $id );
-	$frames = array(
-		array(
-			'k'     => $k . '.c',
-			'type'  => 'cover',
-			'img'   => gl_st_img( get_post_thumbnail_id( $id ) ),
-			'tag'   => 'مجله گیلدا',
-			'title' => $title,
-			'note'  => function_exists( 'gl_reading_minutes' ) ? gl_st_fa( gl_reading_minutes( $id ) ) . ' دقیقه مطالعه' : '',
-		),
+	$frames = array();
+	$banner = gl_st_banner( $id );
+	if ( $banner ) {
+		$frames[] = array( 'k' => $k . '.b', 'type' => 'banner', 'img' => $banner );
+	}
+	$frames[] = array(
+		'k'     => $k . '.c',
+		'type'  => 'cover',
+		'img'   => gl_st_img( get_post_thumbnail_id( $id ) ),
+		'tag'   => 'مجله گیلدا',
+		'title' => $title,
+		'note'  => function_exists( 'gl_reading_minutes' ) ? gl_st_fa( gl_reading_minutes( $id ) ) . ' دقیقه مطالعه' : '',
 	);
 	$tldr = gl_st_clip( get_post_meta( $id, 'gl_tldr', true ), 260 );
 	if ( '' === $tldr ) {
@@ -440,48 +533,160 @@ function gl_st_customer_items( $gid, $n = 4 ) {
  * Today's payload
  * ---------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------------
+ * Campaigns («بازاریابی ← کمپین‌ها»): switch «نمایش در استوری» → group «ویژه»
+ * ---------------------------------------------------------------------- */
+
+function gl_st_campaign_items( $gid ) {
+	if ( ! function_exists( 'gl_pr_campaigns' ) ) {
+		return array();
+	}
+	$set = function_exists( 'gl_pr_settings' ) ? gl_pr_settings() : array( 'on' => 1 );
+	if ( empty( $set['on'] ) ) {
+		return array();
+	}
+	$items = array();
+	foreach ( gl_pr_campaigns() as $c ) {
+		// Only campaigns open to everyone: the payload is cached and shared, so «فقط مدیر» stays out.
+		if ( empty( $c['story'] ) || 'on' !== $c['status'] ) {
+			continue;
+		}
+		$st = gl_pr_campaign_state( $c );
+		if ( ! $st['on'] ) {
+			continue;
+		}
+		$img  = gl_st_img( $c['image_m'] ? $c['image_m'] : $c['image'] );
+		$end  = 'none' !== $c['timer'] ? (int) $st['end'] : 0;
+		$k    = $gid . '.' . $c['id'];
+		$text = trim( $c['text'] . ( $c['coupon'] ? "\n" . 'کد تخفیف: ' . $c['coupon'] : '' ) );
+		if ( $img && 'image' === $c['layout'] ) {
+			$frame = array( 'type' => 'banner', 'img' => $img );
+		} elseif ( $img ) {
+			$frame = array( 'type' => 'cover', 'img' => $img, 'tag' => $c['badge'], 'title' => $c['title'], 'text' => $text );
+		} else {
+			$frame = array( 'type' => 'text', 'look' => 'cream' === $c['theme'] ? 'cream' : ( 'rose' === $c['theme'] ? 'rose' : 'navy' ), 'tag' => $c['badge'] ? $c['badge'] : 'ویژه', 'title' => $c['title'], 'text' => $text ? $text : $c['title'] );
+		}
+		$frame['k'] = $k . '.0';
+		if ( $end ) {
+			$frame['end']  = $end;
+			$frame['note'] = $c['timer_label'] ? $c['timer_label'] : 'تا پایان';
+		}
+		$url     = gl_pr_link( $c );
+		$items[] = array(
+			'id'     => $c['id'],
+			'thumb'  => gl_st_img( $c['image'] ? $c['image'] : $c['image_m'], 'thumbnail' ),
+			'base'   => array( 'url' => $url, 'cta' => $c['cta'] ? $c['cta'] : 'مشاهده' ),
+			'frames' => array( $frame ),
+		);
+		if ( count( $items ) >= 5 ) {
+			break;
+		}
+	}
+	return $items;
+}
+
+/* -------------------------------------------------------------------------
+ * Product circle order
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Pinned first; then flash / new products; then the rest. With auto-ranking, products that earned a CTA rate
+ * (≥ 50 views in 14 days) take every other place, best first, and the daily rotation fills the places between —
+ * so bags without data still get seen and can earn a rate. Without data the order is the plain daily rotation.
+ */
+function gl_st_product_order( array $products, array $lead = array() ) {
+	if ( ! $products ) {
+		return array();
+	}
+	$set   = gl_st_settings();
+	$n     = count( $products );
+	$shift = (int) floor( strtotime( gl_st_today() . ' 00:00:00 UTC' ) / DAY_IN_SECONDS ) % $n;
+	$rot   = array_merge( array_slice( $products, $shift ), array_slice( $products, 0, $shift ) );
+
+	$pins = array_values( array_intersect( $set['pin'], $products ) );
+	$rest = array_values( array_diff( $rot, $pins ) );
+	$head = array_values( array_intersect( $rest, $lead ) );
+	$rest = array_values( array_diff( $rest, $head ) );
+
+	$scores = $set['rank'] ? array_intersect_key( gl_st_scores()['product'], array_flip( $rest ) ) : array();
+	if ( $scores ) {
+		$pos    = array_flip( $rest );
+		$scored = array_keys( $scores );
+		usort(
+			$scored,
+			static function ( $a, $b ) use ( $scores, $pos ) {
+				return $scores[ $b ] <=> $scores[ $a ] ?: $pos[ $a ] <=> $pos[ $b ];
+			}
+		);
+		$other = array_values( array_diff( $rest, $scored ) );
+		$rest  = array();
+		while ( $scored || $other ) {
+			if ( $scored ) {
+				$rest[] = array_shift( $scored );
+			}
+			if ( $other ) {
+				$rest[] = array_shift( $other );
+			}
+		}
+	}
+	return array_merge( $pins, $head, $rest );
+}
+
+/* -------------------------------------------------------------------------
+ * Today's payload
+ * ---------------------------------------------------------------------- */
+
 /** Builds today's groups. */
 function gl_st_build() {
+	$set      = gl_st_settings();
 	$groups   = array();
 	$products = gl_st_product_ids();
+	$lead     = array();
+
+	// «ویژه» — live campaigns with «نمایش در استوری».
+	if ( gl_st_group_on( 'special' ) ) {
+		$items = gl_st_campaign_items( 'sp' );
+		if ( $items ) {
+			$groups[] = array( 'id' => 'sp', 'title' => 'ویژه', 'badge' => '★', 'items' => $items );
+		}
+	}
 
 	// «تخفیف»
 	$flash = function_exists( 'gl_flash_active_ids' ) ? array_values( array_intersect( $products, gl_flash_active_ids() ) ) : array();
-	if ( $flash ) {
-		$items = array_filter( array_map( static fn( $id ) => gl_st_product_item( $id, 'flash', 'hero' ), array_slice( $flash, 0, 6 ) ) );
+	$lead  = $flash;
+	if ( $flash && gl_st_group_on( 'flash' ) ) {
+		$items    = array_filter( array_map( static fn( $id ) => gl_st_product_item( $id, 'flash', 'hero' ), array_slice( $flash, 0, 6 ) ) );
 		$groups[] = array( 'id' => 'flash', 'title' => 'تخفیف', 'badge' => '٪', 'items' => array_values( $items ) );
 	}
 
 	// «تازه‌ها» (published in the last 30 days)
-	$new = array_values(
+	$new  = array_values(
 		array_filter(
 			$products,
 			static fn( $id ) => ( time() - (int) get_post_time( 'U', true, $id ) ) < 30 * DAY_IN_SECONDS
 		)
 	);
-	if ( $new ) {
-		$items = array_filter( array_map( static fn( $id ) => gl_st_product_item( $id, 'new', 'hero', 'new' ), array_slice( $new, 0, 6 ) ) );
+	$lead = array_merge( $lead, $new );
+	if ( $new && gl_st_group_on( 'new' ) ) {
+		$items    = array_filter( array_map( static fn( $id ) => gl_st_product_item( $id, 'new', 'hero', 'new' ), array_slice( $new, 0, 6 ) ) );
 		$groups[] = array( 'id' => 'new', 'title' => 'تازه‌ها', 'badge' => 'جدید', 'items' => array_values( $items ) );
 	}
 
 	// «مجله»
-	$posts = gl_st_post_ids( 3 );
+	$posts = gl_st_group_on( 'mag' ) ? gl_st_post_ids( $set['posts'] ) : array();
 	if ( $posts ) {
 		$groups[] = array( 'id' => 'mag', 'title' => 'مجله', 'items' => array_map( static fn( $id ) => gl_st_post_item( $id, 'mag' ), $posts ) );
 	}
 
 	// «مشتری‌ها»
-	$cust = gl_st_customer_items( 'cust' );
+	$cust = gl_st_group_on( 'cust' ) ? gl_st_customer_items( 'cust' ) : array();
 	if ( $cust ) {
 		$groups[] = array( 'id' => 'cust', 'title' => 'مشتری‌ها', 'items' => $cust );
 	}
 
-	// One circle per product; the order rotates daily so a different bag leads each day.
-	if ( $products ) {
-		$n     = count( $products );
-		$shift = (int) floor( strtotime( gl_st_today() . ' 00:00:00 UTC' ) / DAY_IN_SECONDS ) % $n;
-		$order = array_merge( array_slice( $products, $shift ), array_slice( $products, 0, $shift ) );
-		foreach ( array_slice( $order, 0, 10 ) as $id ) {
+	// One circle per product.
+	if ( $products && gl_st_group_on( 'products' ) ) {
+		foreach ( array_slice( gl_st_product_order( $products, $lead ), 0, $set['max'] ) as $id ) {
 			$item = gl_st_product_item( $id, 'p' . $id );
 			if ( $item ) {
 				$groups[] = array( 'id' => 'p' . $id, 'title' => $item['base']['title'], 'items' => array( $item ) );
@@ -510,7 +715,10 @@ function gl_st_build() {
 
 function gl_st_group_thumb( $g ) {
 	$first = $g['items'][0];
-	$id    = (int) $first['id'];
+	if ( isset( $first['thumb'] ) ) {
+		return $first['thumb'];
+	}
+	$id = (int) $first['id'];
 	if ( 'cust' === $g['id'] ) {
 		$photos = function_exists( 'gl_sc_photo_ids' ) ? gl_sc_photo_ids( $id ) : array();
 		return $photos ? gl_st_img( $photos[0], 'thumbnail' ) : '';
@@ -596,7 +804,7 @@ foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) a
 	add_action(
 		$gl_st_hook,
 		static function ( $mid, $obj, $key ) {
-			if ( in_array( $key, array( '_gl_flash', 'gl_tldr', 'gl_takeaways' ), true ) ) {
+			if ( in_array( $key, array( '_gl_flash', 'gl_tldr', 'gl_takeaways', 'gl_st_banner' ), true ) ) {
 				gl_st_flush();
 			}
 		},
@@ -606,6 +814,24 @@ foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) a
 }
 unset( $gl_st_hook );
 add_action( 'gl_flash_boundary', 'gl_st_flush', 1 );
+// A campaign saved / switched (its «نمایش در استوری» or schedule may have changed).
+add_action( 'add_option_gl_pr_campaigns', 'gl_st_flush' );
+add_action( 'update_option_gl_pr_campaigns', 'gl_st_flush' );
+add_action( 'update_option_gl_pr_settings', 'gl_st_flush' );
+
+/** The rail is printed into cached HTML: purge the two pages that carry it. */
+function gl_st_purge_pages() {
+	$pages = array_filter( array( (int) get_option( 'page_on_front' ), function_exists( 'wc_get_page_id' ) ? (int) wc_get_page_id( 'shop' ) : 0 ) );
+	foreach ( $pages as $pid ) {
+		do_action( 'litespeed_purge_post', $pid );
+		if ( function_exists( 'rocket_clean_post' ) ) {
+			rocket_clean_post( $pid );
+		}
+	}
+	if ( ! $pages ) {
+		do_action( 'litespeed_purge_all' );
+	}
+}
 
 /** Unix time of the next local midnight (+30 s). */
 function gl_st_next_midnight() {
@@ -627,17 +853,7 @@ add_action(
 	static function () {
 		gl_st_flush();
 		gl_st_data();
-		// The rail is printed into cached HTML: purge the two pages that carry it.
-		$pages = array_filter( array( (int) get_option( 'page_on_front' ), function_exists( 'wc_get_page_id' ) ? (int) wc_get_page_id( 'shop' ) : 0 ) );
-		foreach ( $pages as $pid ) {
-			do_action( 'litespeed_purge_post', $pid );
-			if ( function_exists( 'rocket_clean_post' ) ) {
-				rocket_clean_post( $pid );
-			}
-		}
-		if ( ! $pages ) {
-			do_action( 'litespeed_purge_all' );
-		}
+		gl_st_purge_pages();
 		wp_schedule_single_event( gl_st_next_midnight(), 'gl_st_midnight' );
 	}
 );
@@ -709,6 +925,7 @@ function gl_stories_rail( $context = 'shop' ) {
 		'd'    => $pub['d'],
 		'tz'   => (int) wp_timezone()->getOffset( new DateTimeImmutable( 'now' ) ),
 		'api'  => rest_url( 'gilllda/v1/stories' ),
+		'ev'   => rest_url( 'gilllda/v1/stories/ev' ),
 		'keys' => $keys,
 	);
 	?>

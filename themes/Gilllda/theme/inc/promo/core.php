@@ -438,6 +438,8 @@ function gl_pr_campaign_defaults() {
 		// Banner.
 		'slot'        => 'shop',
 		'priority'    => 10,
+		// Story rail (inc/stories): also show it as a «ویژه» circle while it runs.
+		'story'       => 0,
 		'created'     => 0,
 		'updated'     => 0,
 	);
@@ -489,6 +491,7 @@ function gl_pr_sanitize_campaign( $in ) {
 	$c['freq_days']   = max( 1, min( 365, (int) $c['freq_days'] ) );
 	$c['slot']        = $one( $c['slot'], array_keys( gl_pr_slots() ), 'shop' );
 	$c['priority']    = max( 0, min( 100, (int) $c['priority'] ) );
+	$c['story']       = empty( $c['story'] ) ? 0 : 1;
 	$c['created']     = (int) $c['created'];
 	$c['updated']     = (int) $c['updated'];
 

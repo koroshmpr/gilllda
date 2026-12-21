@@ -8,6 +8,10 @@
  * Viewer: text is RTL but the movement follows the Instagram habit — tap the right part → next, the left third →
  * back, bars fill left to right; hold → pause; swipe left → next circle, right → previous; swipe down → close;
  * swipe up → open the link. Keys: → next, ← back, Space pause, Esc close.
+ *
+ * Stats (inc/stories/stats.php): events are queued and sent in batches with sendBeacon to cfg.ev —
+ * o = circle opened, d = circle watched to the end (key = group id), v = item seen once per page view,
+ * c = button tapped (key = item key «group.id»). A tap also sets cookie gl_st_src for order attribution.
  */
 (function () {
 	'use strict';
@@ -91,6 +95,48 @@
 		}
 		return true;
 	}
+
+	/* ---------------------------------------------------------------- stats */
+
+	var queue = [];
+	var sentV = {};
+	var sentD = {};
+
+	function itemKey(f) {
+		return f && f.k ? f.k.split('.').slice(0, 2).join('.') : '';
+	}
+
+	function ev(key, e) {
+		if (!key || !cfg.ev) {
+			return;
+		}
+		queue.push([key, e]);
+		if (queue.length >= 40) {
+			flush();
+		}
+	}
+
+	function flush() {
+		if (!queue.length || !cfg.ev) {
+			return;
+		}
+		var body = JSON.stringify({ d: cfg.d, e: queue.splice(0, queue.length) });
+		try {
+			if (navigator.sendBeacon && navigator.sendBeacon(cfg.ev, new Blob([body], { type: 'text/plain' }))) {
+				return;
+			}
+		} catch (e) {}
+		try {
+			fetch(cfg.ev, { method: 'POST', body: body, keepalive: true, credentials: 'omit', headers: { 'Content-Type': 'text/plain' } }).catch(function () {});
+		} catch (e) {}
+	}
+
+	window.addEventListener('pagehide', flush);
+	document.addEventListener('visibilitychange', function () {
+		if (document.hidden) {
+			flush();
+		}
+	});
 
 	/* ---------------------------------------------------------------- rail */
 
@@ -236,6 +282,7 @@
 	var tick = 0;
 	var pushed = false;
 	var seq = 0;
+	var opened = {}; // groups opened during this viewing
 
 	function byId(id) {
 		for (var i = 0; i < data.groups.length; i++) {
@@ -289,6 +336,16 @@
 		V.close.addEventListener('click', function () {
 			close();
 		});
+		V.cta.addEventListener('click', function () {
+			var k = V.cta.getAttribute('data-k');
+			if (k) {
+				ev(k, 'c');
+				try {
+					document.cookie = 'gl_st_src=' + k + ';path=/;max-age=604800;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+				} catch (e) {}
+			}
+			flush();
+		});
 		V.pause.addEventListener('click', function () {
 			setPaused(!paused, true);
 		});
@@ -315,6 +372,7 @@
 			})
 			.filter(byId);
 		gi = Math.max(0, order.indexOf(id));
+		opened = {};
 		opener = btn || null;
 		isOpen = true;
 		V.root.hidden = false;
@@ -339,6 +397,7 @@
 		isOpen = false;
 		cancelAnimationFrame(raf);
 		clearInterval(tick);
+		flush();
 		V.root.classList.remove('is-in');
 		document.documentElement.classList.remove('gl-sv-open');
 		setTimeout(
@@ -422,6 +481,10 @@
 				}
 			}
 		}
+		if (!opened[group.id]) {
+			opened[group.id] = 1;
+			ev(group.id, 'o');
+		}
 		V.bars.textContent = '';
 		group.frames.forEach(function () {
 			var b = el('span', 'gl-sv__bar');
@@ -462,9 +525,15 @@
 		V.cta.href = f.url || '#';
 		V.cta.textContent = f.cta || 'مشاهده';
 		V.cta.hidden = !f.url;
+		V.cta.setAttribute('data-k', itemKey(f));
 		V.prevBtn.disabled = gi === 0 && fi === 0;
 
 		markSeen(f.k);
+		var ik = itemKey(f);
+		if (ik && !sentV[ik]) {
+			sentV[ik] = 1;
+			ev(ik, 'v');
+		}
 
 		var imgs = node.querySelectorAll('img');
 		var wait = imgs.length;
@@ -537,6 +606,12 @@
 		var look = f.look || 'navy';
 		var w = el('div', 'gl-sf gl-sf--' + f.type + ' gl-sf--' + look);
 
+		if (f.type === 'banner') {
+			// A finished 9:16 design: the image alone, the button below does the rest.
+			w.appendChild(imgEl(f.img, 'gl-sf__bg'));
+			return w;
+		}
+
 		if (f.type === 'cover' || f.type === 'photo') {
 			if (f.img) {
 				w.appendChild(imgEl(f.img, 'gl-sf__bg'));
@@ -552,7 +627,9 @@
 			if (f.text) {
 				box.appendChild(el('p', 'gl-sf__text', f.text));
 			}
-			if (f.note) {
+			if (f.end) {
+				box.appendChild(timer(f));
+			} else if (f.note) {
 				box.appendChild(el('span', 'gl-sf__note', f.note));
 			}
 			w.appendChild(box);
@@ -564,6 +641,9 @@
 			t.appendChild(el('span', 'gl-sf__tag', f.tag));
 			t.appendChild(el('p', 'gl-sf__quote', f.text));
 			t.appendChild(el('span', 'gl-sf__src', f.title));
+			if (f.end) {
+				t.appendChild(timer(f));
+			}
 			w.appendChild(t);
 			return w;
 		}
@@ -595,15 +675,19 @@
 			info.appendChild(pr);
 		}
 		if (f.end) {
-			var c = el('p', 'gl-sf__timer');
-			c.appendChild(el('span', '', f.note || 'تا پایان'));
-			var n = el('b', 'gl-sv__count');
-			n.dir = 'ltr';
-			c.appendChild(n);
-			info.appendChild(c);
+			info.appendChild(timer(f));
 		}
 		w.appendChild(info);
 		return w;
+	}
+
+	function timer(f) {
+		var c = el('p', 'gl-sf__timer');
+		c.appendChild(el('span', '', f.note || 'تا پایان'));
+		var n = el('b', 'gl-sv__count');
+		n.dir = 'ltr';
+		c.appendChild(n);
+		return c;
 	}
 
 	/** Warm the next two frame images. */
@@ -673,11 +757,22 @@
 		if (fi < group.frames.length - 1) {
 			fi++;
 			showFrame();
-		} else if (gi < order.length - 1) {
+			return;
+		}
+		done();
+		if (gi < order.length - 1) {
 			gi++;
 			showGroup(true);
 		} else {
 			close();
+		}
+	}
+
+	/** The last frame of the circle was reached and passed. */
+	function done() {
+		if (group && !sentD[group.id]) {
+			sentD[group.id] = 1;
+			ev(group.id, 'd');
 		}
 	}
 

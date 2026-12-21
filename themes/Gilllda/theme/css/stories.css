@@ -489,6 +489,28 @@ html.gl-sv-open body {
 	font-variant-numeric: tabular-nums;
 }
 
+/* banner (a finished 9:16 design) */
+.gl-sf--banner {
+	background: #0a1830;
+}
+.gl-sf--banner .gl-sf__bg {
+	animation: none;
+}
+/* keep the bars and the close button readable on light designs */
+.gl-sf--banner::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	height: 7rem;
+	background: linear-gradient(to bottom, rgba(8, 15, 28, 0.5), rgba(8, 15, 28, 0));
+	pointer-events: none;
+}
+.gl-sf__over .gl-sf__timer,
+.gl-sf__body .gl-sf__timer {
+	align-self: flex-start;
+	margin: 0;
+}
+
 /* cover / photo */
 .gl-sf--cover,
 .gl-sf--photo {
@@ -533,6 +555,7 @@ html.gl-sv-open body {
 }
 .gl-sf__text {
 	margin: 0;
+	white-space: pre-line;
 	font-size: 0.9375rem;
 	line-height: 1.9;
 	opacity: 0.92;
@@ -553,6 +576,7 @@ html.gl-sv-open body {
 }
 .gl-sf__quote {
 	margin: 0;
+	white-space: pre-line;
 	font-size: 1.3125rem;
 	font-weight: 800;
 	line-height: 2.1;
