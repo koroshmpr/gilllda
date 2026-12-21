@@ -115,6 +115,34 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* Phones: the rail runs to the screen edges (like Instagram) and the circles are sized from the screen width so that
+   ~4.4 show — the cut fifth circle tells people there is more to swipe. --gl-st-bleed = the page gutter it cancels. */
+@media (max-width: 767px) {
+	.gl-st {
+		--gl-st-bleed: 1.5rem;
+		--gl-st-gap: 0.75rem;
+		--gl-st-w: clamp(3.75rem, calc((100vw - var(--gl-st-bleed)) / 4.4 - var(--gl-st-gap)), 5rem);
+	}
+	.gl-st--shop {
+		--gl-st-bleed: 0.5rem;
+	}
+	.gl-st__rail {
+		gap: var(--gl-st-gap);
+		margin-inline: calc(-1 * var(--gl-st-bleed));
+		padding-inline: var(--gl-st-bleed);
+		scroll-padding-inline: var(--gl-st-bleed);
+	}
+	.gl-st__c {
+		width: var(--gl-st-w);
+	}
+	.gl-st__ring {
+		width: calc(var(--gl-st-w) - 0.5rem);
+		height: calc(var(--gl-st-w) - 0.5rem);
+	}
+	.gl-st__badge {
+		top: calc(var(--gl-st-w) - 1.15rem);
+	}
+}
 @media (min-width: 1024px) {
 	.gl-st__rail {
 		gap: 1.25rem;
