@@ -75,6 +75,53 @@ function gl_st_group_on( $id ) {
 	return ! empty( gl_st_settings()['groups'][ $id ] );
 }
 
+/**
+ * Story videos of a product, in play order; each becomes a `video` frame at the start of its own circle.
+ *   1. Media library videos picked in the «بنر و ویدیو استوری» box (meta gl_st_video: attachment ids, comma-separated).
+ *   2. Theme files media/stories/<product-slug>-<n>-<name>.mp4 (sorted by name), poster = the same name .jpg.
+ * Returns: [ aid (attachment id or t + hash), src, img (poster), audio ].
+ */
+function gl_st_videos( $id, $poster = '' ) {
+	$out = array();
+	foreach ( array_filter( array_map( 'absint', explode( ',', (string) get_post_meta( $id, 'gl_st_video', true ) ) ) ) as $aid ) {
+		$url = wp_get_attachment_url( $aid );
+		if ( ! $url || 0 !== strpos( (string) get_post_mime_type( $aid ), 'video/' ) ) {
+			continue;
+		}
+		$meta  = wp_get_attachment_metadata( $aid );
+		$thumb = (int) get_post_thumbnail_id( $aid );
+		$out[] = array(
+			'aid'   => $aid,
+			'src'   => $url,
+			'img'   => $thumb ? gl_st_img( $thumb ) : $poster,
+			'audio' => ! empty( $meta['audio'] ) ? 1 : 0,
+		);
+	}
+
+	$slug = (string) get_post_field( 'post_name', $id );
+	$dir  = get_template_directory() . '/media/stories/';
+	$uri  = get_template_directory_uri() . '/media/stories/';
+	$files = '' !== $slug && is_dir( $dir ) ? glob( $dir . $slug . '-[0-9]*.mp4' ) : array();
+	$files = is_array( $files ) ? $files : array();
+	sort( $files );
+	foreach ( $files as $file ) {
+		$name  = basename( $file, '.mp4' );
+		$jpg   = $dir . $name . '.jpg';
+		$out[] = array(
+			'aid'   => 't' . substr( md5( $name ), 0, 6 ),
+			'src'   => $uri . $name . '.mp4?v=' . (int) filemtime( $file ),
+			'img'   => is_file( $jpg ) ? $uri . $name . '.jpg?v=' . (int) filemtime( $jpg ) : $poster,
+			'audio' => in_array( $name, gl_st_theme_video_audio(), true ) ? 1 : 0,
+		);
+	}
+	return $out;
+}
+
+/** Bundled videos that have a real sound track (others are silent ads: no sound button). */
+function gl_st_theme_video_audio() {
+	return array( 'lili-backpack-1-cinematic' );
+}
+
 /** Optional 9:16 story banner of a product / post (meta gl_st_banner): URL or ''. */
 function gl_st_banner( $id ) {
 	$aid = (int) get_post_meta( $id, 'gl_st_banner', true );
@@ -280,6 +327,19 @@ function gl_st_product_item( $id, $gid, $mode = 'full', $context = '' ) {
 	$k     = $gid . '.' . $id;
 
 	$frames = array();
+	$videos = 'hero' === $mode ? array() : gl_st_videos( $id, gl_st_img( $set[0] ) );
+	$lp     = function_exists( 'gl_lp_enabled' ) && gl_lp_enabled( $id );
+	foreach ( $videos as $v ) {
+		$frames[] = array(
+			'k'     => $k . '.v' . $v['aid'],
+			'type'  => 'video',
+			'src'   => $v['src'],
+			'img'   => $v['img'],
+			'audio' => $v['audio'],
+			// The product ads end with «این کیف رو سه‌بعدی ببین»: the button takes them there.
+			'cta'   => $lp ? 'دیدن سه‌بعدی' : '',
+		);
+	}
 	$banner = 'hero' === $mode ? '' : gl_st_banner( $id );
 	if ( $banner ) {
 		$frames[] = array( 'k' => $k . '.b', 'type' => 'banner', 'img' => $banner );
@@ -343,7 +403,7 @@ function gl_st_product_item( $id, $gid, $mode = 'full', $context = '' ) {
 			return $pa !== $pb ? $pa - $pb : gl_st_hash( $a . $id ) <=> gl_st_hash( $b . $id );
 		}
 	);
-	$keep = array_slice( $names, 0, max( 1, gl_st_settings()['frames'] - ( $banner ? 2 : 1 ) ) );
+	$keep = array_slice( $names, 0, max( 1, gl_st_settings()['frames'] - 1 - ( $banner ? 1 : 0 ) - count( $videos ) ) );
 	foreach ( $extra as $name => $f ) {
 		if ( in_array( $name, $keep, true ) && ( ! empty( $f['img'] ) || ! empty( $f['grid'] ) ) ) {
 			$frames[] = array_merge( array( 'k' => $k . '.' . $name, 'look' => $look ), $f );
@@ -804,7 +864,7 @@ foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) a
 	add_action(
 		$gl_st_hook,
 		static function ( $mid, $obj, $key ) {
-			if ( in_array( $key, array( '_gl_flash', 'gl_tldr', 'gl_takeaways', 'gl_st_banner' ), true ) ) {
+			if ( in_array( $key, array( '_gl_flash', 'gl_tldr', 'gl_takeaways', 'gl_st_banner', 'gl_st_video' ), true ) ) {
 				gl_st_flush();
 			}
 		},

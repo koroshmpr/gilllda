@@ -283,6 +283,8 @@
 	var pushed = false;
 	var seq = 0;
 	var opened = {}; // groups opened during this viewing
+	var vid = null; // <video> of the current frame
+	var soundOn = false; // the visitor turned sound on (kept for the next videos)
 
 	function byId(id) {
 		for (var i = 0; i < data.groups.length; i++) {
@@ -316,7 +318,17 @@
 		V.close.type = 'button';
 		V.close.setAttribute('aria-label', 'بستن');
 		V.close.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-		V.head.append(V.avatar, V.name, V.pause, V.close);
+		V.sound = el('button', 'gl-sv__btn gl-sv__sound');
+		V.sound.type = 'button';
+		V.sound.hidden = true;
+		V.sound.addEventListener('click', function () {
+			soundOn = !soundOn;
+			paintSound();
+			if (vid) {
+				vid.muted = !soundOn;
+			}
+		});
+		V.head.append(V.avatar, V.name, V.sound, V.pause, V.close);
 		V.stage = el('div', 'gl-sv__stage');
 		V.foot = el('div', 'gl-sv__foot');
 		V.cta = el('a', 'gl-sv__cta');
@@ -398,6 +410,7 @@
 		cancelAnimationFrame(raf);
 		clearInterval(tick);
 		flush();
+		dropVideo();
 		V.root.classList.remove('is-in');
 		document.documentElement.classList.remove('gl-sv-open');
 		setTimeout(
@@ -507,6 +520,7 @@
 		var f = group.frames[fi];
 		cancelAnimationFrame(raf);
 		clearInterval(tick);
+		dropVideo();
 		ready = false;
 		elapsed = 0;
 
@@ -535,6 +549,11 @@
 			ev(ik, 'v');
 		}
 
+		V.sound.hidden = !(f.type === 'video' && f.audio);
+		if (!V.sound.hidden) {
+			paintSound();
+		}
+
 		var imgs = node.querySelectorAll('img');
 		var wait = imgs.length;
 		var token = ++seq;
@@ -543,10 +562,37 @@
 				ready = true;
 				node.classList.add('is-ready');
 				last = performance.now();
+				if (vid) {
+					if (vid.duration && isFinite(vid.duration)) {
+						dur = vid.duration * 1000;
+					}
+					if (!paused) {
+						vid.play().catch(function () {
+							// Autoplay refused (rare when muted): fall back to a timed frame.
+							vid = null;
+						});
+					}
+				}
 				loop();
 			}
 		};
-		if (!wait) {
+		if (f.type === 'video') {
+			vid = node.querySelector('video');
+			vid.muted = !(soundOn && f.audio);
+			dur = 15000;
+			vid.addEventListener('loadeddata', go, { once: true });
+			vid.addEventListener('error', function () {
+				vid = null;
+				dur = 5000;
+				go();
+			}, { once: true });
+			vid.addEventListener('ended', function () {
+				if (token === seq && isOpen) {
+					next();
+				}
+			});
+			setTimeout(go, 6000); // slow network: start the bar anyway (the video catches up)
+		} else if (!wait) {
 			go();
 		} else {
 			Array.prototype.forEach.call(imgs, function (img) {
@@ -605,6 +651,24 @@
 	function renderFrame(f) {
 		var look = f.look || 'navy';
 		var w = el('div', 'gl-sf gl-sf--' + f.type + ' gl-sf--' + look);
+
+		if (f.type === 'video') {
+			var v = document.createElement('video');
+			v.className = 'gl-sf__bg gl-sf__vid';
+			v.muted = true;
+			v.defaultMuted = true;
+			v.playsInline = true;
+			v.setAttribute('playsinline', '');
+			v.setAttribute('muted', '');
+			v.preload = 'auto';
+			v.disablePictureInPicture = true;
+			if (f.img) {
+				v.poster = f.img;
+			}
+			v.src = f.src;
+			w.appendChild(v);
+			return w;
+		}
 
 		if (f.type === 'banner') {
 			// A finished 9:16 design: the image alone, the button below does the rest.
@@ -727,7 +791,18 @@
 				elapsed += now - last;
 			}
 			last = now;
-			var p = Math.min(1, elapsed / dur);
+			var p;
+			if (vid && vid.duration && isFinite(vid.duration)) {
+				// The bar follows the video (buffering stalls it too); `ended` moves on.
+				p = Math.min(1, vid.currentTime / vid.duration);
+				var bv = V.bars.children[fi];
+				if (bv) {
+					bv.firstChild.style.transform = 'scaleX(' + p + ')';
+				}
+				raf = requestAnimationFrame(step);
+				return;
+			}
+			p = Math.min(1, elapsed / dur);
 			var bar = V.bars.children[fi];
 			if (bar) {
 				bar.firstChild.style.transform = 'scaleX(' + p + ')';
@@ -740,8 +815,35 @@
 		});
 	}
 
+	function paintSound() {
+		V.sound.setAttribute('aria-label', soundOn ? 'بی‌صدا' : 'صدا');
+		V.sound.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+		V.sound.innerHTML = soundOn
+			? '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+			: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+	}
+
+	/** Stop and unload the video of the frame we leave (frees memory and data on phones). */
+	function dropVideo() {
+		if (vid) {
+			try {
+				vid.pause();
+				vid.removeAttribute('src');
+				vid.load();
+			} catch (e) {}
+			vid = null;
+		}
+	}
+
 	function setPaused(v, byButton) {
 		paused = v;
+		if (vid && ready) {
+			if (v) {
+				vid.pause();
+			} else {
+				vid.play().catch(function () {});
+			}
+		}
 		V.root.classList.toggle('is-paused', v);
 		V.pause.setAttribute('aria-label', v ? 'ادامه' : 'توقف');
 		V.pause.setAttribute('aria-pressed', v ? 'true' : 'false');

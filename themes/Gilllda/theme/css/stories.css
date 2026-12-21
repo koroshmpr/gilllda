@@ -490,14 +490,17 @@ html.gl-sv-open body {
 }
 
 /* banner (a finished 9:16 design) */
-.gl-sf--banner {
+.gl-sf--banner,
+.gl-sf--video {
 	background: #0a1830;
 }
-.gl-sf--banner .gl-sf__bg {
+.gl-sf--banner .gl-sf__bg,
+.gl-sf--video .gl-sf__bg {
 	animation: none;
 }
 /* keep the bars and the close button readable on light designs */
-.gl-sf--banner::after {
+.gl-sf--banner::after,
+.gl-sf--video::after {
 	content: '';
 	position: absolute;
 	inset: 0 0 auto;
@@ -607,4 +610,9 @@ html.gl-sv-open body {
 	.gl-st__c.is-loading .gl-st__ring {
 		animation: none;
 	}
+}
+
+/* sound toggle: only on video frames that have sound */
+.gl-sv__btn[hidden] {
+	display: none;
 }

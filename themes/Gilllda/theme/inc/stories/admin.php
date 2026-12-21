@@ -283,11 +283,13 @@ function gl_st_admin_frame( $f, $base ) {
 	$h    = '<div class="' . esc_attr( $cls ) . '" title="' . esc_attr( trim( ( $f['tag'] ?? '' ) . ' ' . ( $f['text'] ?? '' ) ) ) . '">';
 	if ( 'banner' === $type ) {
 		$h .= '<em>بنر</em>';
+	} elseif ( 'video' === $type ) {
+		$h .= '<em>ویدیو</em>';
 	}
 	if ( $img && 'text' !== $type ) {
 		$h .= '<img src="' . esc_url( $img ) . '" alt="" loading="lazy">';
 	}
-	if ( $text && 'banner' !== $type ) {
+	if ( $text && ! in_array( $type, array( 'banner', 'video' ), true ) ) {
 		$h .= '<span>' . esc_html( $text ) . '</span>';
 	}
 	return $h . '</div>';
@@ -301,7 +303,7 @@ add_action(
 	'add_meta_boxes',
 	static function ( $type ) {
 		if ( in_array( $type, array( 'product', 'post' ), true ) ) {
-			add_meta_box( 'gl-st-banner', 'بنر استوری (اختیاری)', 'gl_st_banner_box', $type, 'side', 'low' );
+			add_meta_box( 'gl-st-banner', 'product' === $type ? 'بنر و ویدیو استوری (اختیاری)' : 'بنر استوری (اختیاری)', 'gl_st_banner_box', $type, 'side', 'low' );
 		}
 	}
 );
@@ -336,6 +338,32 @@ function gl_st_banner_box( $post ) {
 	c.addEventListener('click',function(){i.value='';w.style.display='none';c.hidden=true;p.textContent='انتخاب تصویر';});})();
 	</script>
 	<?php
+	if ( 'product' !== $post->post_type ) {
+		return;
+	}
+	$vids = array_filter( array_map( 'absint', explode( ',', (string) get_post_meta( $post->ID, 'gl_st_video', true ) ) ) );
+	?>
+	<hr>
+	<div data-gl-st-vid>
+		<p><strong>ویدیو استوری</strong></p>
+		<input type="hidden" name="gl_st_video" value="<?php echo esc_attr( implode( ',', $vids ) ); ?>">
+		<ol class="gl-st-vid__list" style="margin:0 1.5em 8px 0">
+			<?php foreach ( $vids as $vid ) : ?>
+				<li><?php echo esc_html( basename( (string) get_attached_file( $vid ) ) ); ?></li>
+			<?php endforeach; ?>
+		</ol>
+		<p style="display:flex;gap:8px;justify-content:center;margin:0 0 8px">
+			<button type="button" class="button" data-add>افزودن ویدیو</button>
+			<button type="button" class="button-link button-link-delete" data-clear <?php echo $vids ? '' : 'hidden'; ?>>حذف همه</button>
+		</p>
+		<p class="description">MP4 عمودی ۹:۱۶، زیر ۵ مگابایت. ویدیوها به همین ترتیب اول استوری این کیف پخش می‌شوند (بی‌صدا شروع می‌شوند؛ اگر صدا داشته باشند دکمه صدا نشان داده می‌شود). اگر لندینگ روشن باشد، دکمه زیر ویدیو «دیدن سه‌بعدی» می‌شود.</p>
+	</div>
+	<script>
+	(function(){var b=document.querySelector('[data-gl-st-vid]');if(!b)return;var i=b.querySelector('input'),l=b.querySelector('ol'),a=b.querySelector('[data-add]'),c=b.querySelector('[data-clear]'),f;
+	a.addEventListener('click',function(){if(!window.wp||!wp.media)return;if(!f){f=wp.media({title:'ویدیو استوری (۹:۱۶)',button:{text:'افزودن'},library:{type:'video'},multiple:false});f.on('select',function(){var v=f.state().get('selection').first().toJSON();var ids=i.value?i.value.split(','):[];if(ids.indexOf(String(v.id))>-1)return;ids.push(v.id);i.value=ids.join(',');var li=document.createElement('li');li.textContent=v.filename||v.title;l.appendChild(li);c.hidden=false;});}f.open();});
+	c.addEventListener('click',function(){i.value='';l.textContent='';c.hidden=true;});})();
+	</script>
+	<?php
 }
 
 add_action(
@@ -351,6 +379,18 @@ add_action(
 			}
 		} elseif ( get_post_meta( $post_id, 'gl_st_banner', true ) ) {
 			delete_post_meta( $post_id, 'gl_st_banner' );
+		}
+		if ( 'product' === $post->post_type && isset( $_POST['gl_st_video'] ) ) {
+			$ids = array();
+			foreach ( array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['gl_st_video'] ) ) ) ) ) as $vid ) {
+				if ( 0 === strpos( (string) get_post_mime_type( $vid ), 'video/' ) ) {
+					$ids[] = $vid;
+				}
+			}
+			$val = implode( ',', array_unique( $ids ) );
+			if ( (string) get_post_meta( $post_id, 'gl_st_video', true ) !== $val ) {
+				$val ? update_post_meta( $post_id, 'gl_st_video', $val ) : delete_post_meta( $post_id, 'gl_st_video' );
+			}
 		}
 	},
 	10,
