@@ -71,6 +71,37 @@ function gl_st_settings() {
 	return $s;
 }
 
+/**
+ * Settings + per-item date windows (post meta, Gregorian site day Y-m-d, inclusive), for seasonal content:
+ *   gl_st_pin_until — the product / post goes first up to that day;
+ *   gl_st_until     — shown in stories up to that day, never after (e.g. a Yalda article after Yalda night).
+ * The build uses this; the settings screen keeps using gl_st_settings() so dated ids are never saved as fixed pins.
+ */
+function gl_st_rules() {
+	static $r = null;
+	if ( null !== $r ) {
+		return $r;
+	}
+	$r     = gl_st_settings();
+	$today = gl_st_today();
+	foreach ( array( 'gl_st_pin_until' => 'pin', 'gl_st_until' => 'hide' ) as $key => $list ) {
+		$ids = get_posts(
+			array(
+				'post_type'      => array( 'post', 'product' ),
+				'post_status'    => 'publish',
+				'posts_per_page' => 50,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'meta_query'     => array( array( 'key' => $key, 'value' => $today, 'compare' => 'pin' === $list ? '>=' : '<', 'type' => 'DATE' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+			)
+		);
+		$ids         = array_map( 'intval', $ids );
+		$r[ $list ]  = 'pin' === $list ? array_values( array_unique( array_merge( $ids, $r['pin'] ) ) ) : array_values( array_unique( array_merge( $r['hide'], $ids ) ) );
+	}
+	$r['pin'] = array_values( array_diff( $r['pin'], $r['hide'] ) );
+	return $r;
+}
+
 function gl_st_group_on( $id ) {
 	return ! empty( gl_st_settings()['groups'][ $id ] );
 }
@@ -194,7 +225,7 @@ function gl_st_product_ids() {
 		)
 	);
 	$ids = array_values( array_filter( array_map( 'intval', $ids ), 'has_post_thumbnail' ) );
-	return array_values( array_diff( $ids, gl_st_settings()['hide'] ) );
+	return array_values( array_diff( $ids, gl_st_rules()['hide'] ) );
 }
 
 /**
@@ -421,7 +452,7 @@ function gl_st_product_item( $id, $gid, $mode = 'full', $context = '' ) {
  * With auto-ranking on, the last slot goes to the best CTA rate among posts not shown in the last 7 days.
  */
 function gl_st_post_ids( $n = 3 ) {
-	$set = gl_st_settings();
+	$set = gl_st_rules();
 	$ids = get_posts(
 		array(
 			'post_type'      => 'post',
@@ -658,7 +689,7 @@ function gl_st_product_order( array $products, array $lead = array() ) {
 	if ( ! $products ) {
 		return array();
 	}
-	$set   = gl_st_settings();
+	$set   = gl_st_rules();
 	$n     = count( $products );
 	$shift = (int) floor( strtotime( gl_st_today() . ' 00:00:00 UTC' ) / DAY_IN_SECONDS ) % $n;
 	$rot   = array_merge( array_slice( $products, $shift ), array_slice( $products, 0, $shift ) );
@@ -864,7 +895,7 @@ foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) a
 	add_action(
 		$gl_st_hook,
 		static function ( $mid, $obj, $key ) {
-			if ( in_array( $key, array( '_gl_flash', 'gl_tldr', 'gl_takeaways', 'gl_st_banner', 'gl_st_video' ), true ) ) {
+			if ( in_array( $key, array( '_gl_flash', 'gl_tldr', 'gl_takeaways', 'gl_st_banner', 'gl_st_video', 'gl_st_pin_until', 'gl_st_until' ), true ) ) {
 				gl_st_flush();
 			}
 		},

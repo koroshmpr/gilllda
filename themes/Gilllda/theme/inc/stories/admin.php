@@ -338,6 +338,15 @@ function gl_st_banner_box( $post ) {
 	c.addEventListener('click',function(){i.value='';w.style.display='none';c.hidden=true;p.textContent='انتخاب تصویر';});})();
 	</script>
 	<?php
+	$pin_until = (string) get_post_meta( $post->ID, 'gl_st_pin_until', true );
+	$until     = (string) get_post_meta( $post->ID, 'gl_st_until', true );
+	?>
+	<hr>
+	<p><strong>زمان در استوری (برای مناسبت‌ها)</strong></p>
+	<p><label>اول بیاید تا (همین روز هم):<br><input type="text" name="gl_st_pin_until" value="<?php echo esc_attr( gl_st_day_to_input( $pin_until ) ); ?>" placeholder="۱۴۰۵/۰۹/۳۰" dir="ltr" style="width:100%"></label></p>
+	<p><label>بعد از این روز دیگر در استوری نیاید:<br><input type="text" name="gl_st_until" value="<?php echo esc_attr( gl_st_day_to_input( $until ) ); ?>" placeholder="۱۴۰۵/۰۹/۳۰" dir="ltr" style="width:100%"></label></p>
+	<p class="description">تاریخ شمسی. مثلاً مقاله یلدا: هر دو را ۳۰ آذر بگذارید تا امشب اول باشد و از فردا پیشنهاد نشود. خالی = همیشه، بدون اولویت.</p>
+	<?php
 	if ( 'product' !== $post->post_type ) {
 		return;
 	}
@@ -380,6 +389,15 @@ add_action(
 		} elseif ( get_post_meta( $post_id, 'gl_st_banner', true ) ) {
 			delete_post_meta( $post_id, 'gl_st_banner' );
 		}
+		foreach ( array( 'gl_st_pin_until', 'gl_st_until' ) as $key ) {
+			if ( ! isset( $_POST[ $key ] ) ) {
+				continue;
+			}
+			$day = gl_st_input_to_day( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) );
+			if ( (string) get_post_meta( $post_id, $key, true ) !== $day ) {
+				$day ? update_post_meta( $post_id, $key, $day ) : delete_post_meta( $post_id, $key );
+			}
+		}
 		if ( 'product' === $post->post_type && isset( $_POST['gl_st_video'] ) ) {
 			$ids = array();
 			foreach ( array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['gl_st_video'] ) ) ) ) ) as $vid ) {
@@ -396,3 +414,24 @@ add_action(
 	10,
 	2
 );
+
+/** Stored Gregorian day (Y-m-d) → Jalali «Y/m/d» for the box (Gregorian if the promo helpers are missing). */
+function gl_st_day_to_input( $day ) {
+	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $day ) ) {
+		return '';
+	}
+	if ( function_exists( 'gl_pr_split_date' ) ) {
+		return gl_pr_split_date( ( new DateTimeImmutable( $day . ' 12:00', wp_timezone() ) )->getTimestamp() )[0];
+	}
+	return $day;
+}
+
+/** Jalali or Gregorian date typed in the box → Gregorian site day (Y-m-d), '' when empty / invalid. */
+function gl_st_input_to_day( $in ) {
+	$in = trim( (string) $in );
+	if ( '' === $in ) {
+		return '';
+	}
+	$ts = function_exists( 'gl_pr_parse_date' ) ? gl_pr_parse_date( $in, '12:00' ) : strtotime( $in . ' 12:00' );
+	return $ts ? ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( wp_timezone() )->format( 'Y-m-d' ) : ''; // not wp_date(): Jalali with the Persian-date plugin
+}
