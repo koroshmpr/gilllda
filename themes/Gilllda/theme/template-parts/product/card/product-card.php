@@ -143,7 +143,7 @@ $alpine = array(
 		</form>
 	<?php endif; ?>
 
-	<div class="relative shrink-0 overflow-hidden bg-gray-50/50 <?php echo $isArchive ? 'max-lg:w-1/3' : ''; ?>">
+	<div class="glt-host relative shrink-0 overflow-hidden bg-gray-50/50 <?php echo $isArchive ? 'max-lg:w-1/3' : ''; ?>">
 		<a href="<?php echo esc_url( $permalink ); ?>" :href="link" class="block bg-white relative size-full aspect-square overflow-hidden p-4" tabindex="-1" aria-hidden="true">
 			<?php if ( ! $in_stock ) : ?>
 				<span class="absolute top-2 start-2 z-[2] rounded-full bg-primary/85 px-2.5 py-1 text-center text-xs font-bold text-white backdrop-blur-sm">

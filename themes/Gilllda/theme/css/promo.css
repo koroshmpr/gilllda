@@ -47,6 +47,17 @@
 .glt--card .glt-l-on, .glt--card .glt-l-soon { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .glt--card .glt-pct, .glt--card .glt-clock, .glt--card .glt-u b { flex: none; white-space: nowrap; }
 @container (max-width: 205px) { .glt--card .glt-l-on { display: none; } }
+/* narrow pill (row cards on phones, ~100–130px): the price block already shows the %, so the pill keeps the icon + a
+   centred clock and never clips the % badge */
+@container (max-width: 170px) {
+	.glt--card .glt-pct { display: none; }
+	.glt--card .glt-label { flex: none; }
+}
+/* image column of a card (class glt-host): a narrow column moves the pill off the card's rounded corner */
+.glt-host { container-type: inline-size; }
+@container (max-width: 170px) {
+	.glt--card { inset-inline: 8px; bottom: 12px; justify-content: center; gap: 5px; padding: 4px 6px; }
+}
 /* card before the window opens: light chip, so it never reads as an active discount */
 .glt--card[data-state="soon"] { background: rgba(255, 255, 255, .94); color: var(--glp-navy); box-shadow: 0 8px 20px -10px rgba(16, 37, 66, .35), inset 0 0 0 1px rgba(16, 37, 66, .08); }
 .glt--card[data-state="soon"] .glt-ic { color: var(--glp-red); }
